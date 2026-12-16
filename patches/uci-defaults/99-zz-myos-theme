@@ -1,0 +1,13 @@
+#!/bin/sh
+# Make MYOS-NEW the default LuCI theme.
+# Must sort AFTER 99-zx279133-theme, which forces /luci-static/design on a
+# fresh install; otherwise the theme selected here would be overwritten.
+[ -d /www/luci-static/myos-new ] || exit 0
+marker="$(uci -q get luci.main.myos_theme)"
+[ "$marker" = myos-v1 ] && exit 0
+uci -q set luci.themes.MYOS_NEW=/luci-static/myos-new
+uci -q set luci.main.mediaurlbase=/luci-static/myos-new
+uci -q set luci.main.resourcebase=/luci-static/resources
+uci -q set luci.main.myos_theme=myos-v1
+uci -q commit luci
+exit 0
