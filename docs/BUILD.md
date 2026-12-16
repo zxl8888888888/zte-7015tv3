@@ -21,7 +21,7 @@ cd ZWRT
 
 # 3. 加入包
 #    主题（从 an7581 仓库取 luci-theme-myos-new）
-git clone --depth 1 https://github.com/zxl8888888888/an7581-HG5585-md-mf.git /tmp/myos
+git clone --depth 1 https://github.com/zxl8888888888/an7581-an7583.git /tmp/myos
 mkdir -p package/myos && cp -r /tmp/myos/package/luci-theme-myos-new package/myos/
 
 #    nikki（只要 luci-app-nikki 和 nikki 两个源码包；mihomo/yq 用预编译包替代）

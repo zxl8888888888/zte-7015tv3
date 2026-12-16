@@ -5,24 +5,24 @@
 
 在官方 ZWRT 基础上加入：
 
-- **MYOS-NEW 网页控制台**（来自 [zxl8888888888/an7581-HG5585-md-mf](https://github.com/zxl8888888888/an7581-HG5585-md-mf) 的 `luci-theme-myos-new`）
+- **MYOS-NEW 网页控制台**（来自 [zxl8888888888/an7581-an7583](https://github.com/zxl8888888888/an7581-an7583) 的 `luci-theme-myos-new`，v1.2.3-r11）
 - **[nikki](https://github.com/nikkinikki-org/OpenWrt-nikki) 透明代理**（mihomo 核心 1.19.35）
 - **LAN DHCP 默认开启**（上游默认是关闭的，因为板级 `board.json` 为空）
 
 ## 固件下载
 
-在 [Releases](../../releases) 里下载 `zwrt-f7015tv3-nikki-myos-v2-sysupgrade.bin`（约 52 MB）。
+在 [Releases](../../releases) 里下载 `zwrt-f7015tv3-nikki-myos-v3-sysupgrade.bin`（约 35 MB）。
 
 | 文件 | 用途 |
 | :--- | :--- |
-| `zwrt-f7015tv3-nikki-myos-v2-sysupgrade.bin` | **正式固件**，LuCI 刷机用这个 |
-| `zwrt-f7015tv3-nikki-myos-initramfs.itb` | 内存版，仅用于 TFTP 引导/救砖（48 MB，**超出 16 MB kernel 槽，不能写入 kernel 分区**） |
+| `zwrt-f7015tv3-nikki-myos-v3-sysupgrade.bin` | **正式固件**，LuCI 刷机用这个 |
+| `zwrt-f7015tv3-nikki-myos-v3-initramfs.itb` | 内存版，仅用于 TFTP 引导/救砖（32 MB，**超出 16 MB kernel 槽，不能写入 kernel 分区**） |
 
-校验（release v2.0）：
+校验（release v3.0）：
 
 ```
-sysupgrade.bin  0643ab487524e4b0e219d532798ef191241e06a1f3da56b307dd0a603b86211e
-initramfs.itb   5af9898c4a3a991b750825208ca484ebfe1bbf4b315c9a7b9faabb72d1768a05
+sysupgrade.bin  6cb7f63dc8fa862f714c510355d1848cead19e09724318858c49ced75db64a6d
+initramfs.itb   7705a71f4024a8500d1ab8ad3bed6d8ec21b94bf47728f401e8b4c68a019af51
 ```
 
 ## 硬件与分区
@@ -41,7 +41,7 @@ initramfs.itb   5af9898c4a3a991b750825208ca484ebfe1bbf4b315c9a7b9faabb72d1768a05
 
 ### A. 已经跑 ZWRT / OpenWrt（最简单）
 
-LuCI → 系统 → 备份/固件升级 → 选 `…-v2-sysupgrade.bin` → **不要勾「保留配置」** → 刷写。
+LuCI → 系统 → 备份/固件升级 → 选 `…-v3-sysupgrade.bin` → **不要勾「保留配置」** → 刷写。
 约 45–60 秒后重启，浏览器 `⌘⇧R` 强刷。
 
 ### B. 原厂固件、不想拆机（本仓库实际走通的路径）
@@ -53,6 +53,14 @@ LuCI → 系统 → 备份/固件升级 → 选 `…-v2-sysupgrade.bin` → **�
 ### C. 原厂固件 + TTL 串口
 
 `docs/FLASH-TTL.md`。
+
+## 版本记录
+
+- **v3.0**（2026-12-16）：UI 换成 [an7581-an7583](https://github.com/zxl8888888888/an7581-an7583) 的
+  `luci-theme-myos-new 1.2.3-r11`（主题目录 18M→464K，移除 media/products/shell.js，新增 app-shell.js）。
+  nikki 上游**无更新**（仍 `1.27.0` / `nikki 2026.12.12`），mihomo 最新 release 也是 `v1.19.35`。
+- **v2.0**：修复主题默认值被 `99-zx279133-theme` 覆盖的问题（新增 `99-zz-myos-theme`），LAN DHCP 默认开启。
+- **v1.0**：首次加入 MYOS-NEW 主题 + nikki。
 
 ## 本仓库相对上游的改动
 
@@ -93,7 +101,7 @@ LuCI → 系统 → 备份/固件升级 → 选 `…-v2-sysupgrade.bin` → **�
 ## 致谢
 
 - [fxfall/ZWRT](https://github.com/fxfall/ZWRT) — ZX279133 的 ImmortalWrt 适配
-- [zxl8888888888/an7581-HG5585-md-mf](https://github.com/zxl8888888888/an7581-HG5585-md-mf) — MYOS-NEW 主题
+- [zxl8888888888/an7581-an7583](https://github.com/zxl8888888888/an7581-an7583) — MYOS-NEW 主题（1.2.3-r11）
 - [nikkinikki-org/OpenWrt-nikki](https://github.com/nikkinikki-org/OpenWrt-nikki) — nikki
 - [Septrum101/zteOnu](https://github.com/Septrum101/zteOnu) — webFac 工厂模式工具
 - [qiudz/zte-f7015tv3-telnet-solidify](https://github.com/qiudz/zte-f7015tv3-telnet-solidify) — F7015TV3 webFac 协议分析
