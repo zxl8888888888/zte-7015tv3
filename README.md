@@ -18,10 +18,11 @@
 | `zwrt-f7015tv3-nikki-myos-v2-sysupgrade.bin` | **正式固件**，LuCI 刷机用这个 |
 | `zwrt-f7015tv3-nikki-myos-initramfs.itb` | 内存版，仅用于 TFTP 引导/救砖（48 MB，**超出 16 MB kernel 槽，不能写入 kernel 分区**） |
 
-校验（v2）：
+校验（release v2.0）：
 
 ```
-SHA256 0643ab487524e4b0e219d532798ef191241e06a1f3da56b307dd0a603b86211e
+sysupgrade.bin  0643ab487524e4b0e219d532798ef191241e06a1f3da56b307dd0a603b86211e
+initramfs.itb   5af9898c4a3a991b750825208ca484ebfe1bbf4b315c9a7b9faabb72d1768a05
 ```
 
 ## 硬件与分区
