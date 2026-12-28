@@ -40,6 +40,11 @@ install -m755 patches/uci-defaults/99-zz-myos-theme \
 (cd package/myos/luci-theme-myos-new && patch -p1 < ../../../patches/0002-myos-no-wireless.patch)
 #    d) 内置 ZTE SQM 应用特征库 oaf.db（887 应用 / 1466 域名，ZOAF v2）
 install -D -m644 oaf/oaf.db target/linux/zte/base-files/etc/sqm-npu/oaf.db
+#    e) 拒绝把原始 FIT/initramfs 当作 sysupgrade 包（v4.2 防误刷）
+patch -p1 < patches/0003-zte-reject-raw-fit-sysupgrade.patch
+#    f) 首次启动启用 UPnP IGD + PCP/NAT-PMP
+install -m755 patches/uci-defaults/99-zz-upnp-pcp \
+      target/linux/zte/base-files/etc/uci-defaults/
 
 # 5. 配置
 cp config/zwrt-f7015tv3-openclash-myos.config .config
@@ -55,11 +60,14 @@ make -j8
 `zwrt-zte-zx279133-zte_f7015tv3-initramfs.itb` 与
 `zwrt-zte-zx279133-zte_f7015tv3-squashfs-sysupgrade.bin`。
 
-## 配置要点（v4）
+## 配置要点（v4.2）
 
 - `CONFIG_PACKAGE_luci-theme-myos-new=y`（r12 无 Wi-Fi 主题 + no-wireless 补丁）
 - 镜像内置 `/etc/sqm-npu/oaf.db`（见 `oaf/README.md`；重新生成用 `tools/convert_oaf.py` + ZWRT 的 `compile-oaf-db.py`）
 - `CONFIG_PACKAGE_luci-app-openclash=y`（会自动拉起 `ruby`、`ruby-yaml`、`dnsmasq-full`、`bash`、`curl`、`unzip`、`kmod-npu-tun`(PROVIDES kmod-tun) 等）
+- `CONFIG_PACKAGE_miniupnpd-nftables=y`（UPnP IGD + PCP/NAT-PMP，自动拉起 `libcap-ng` / `libuuid`；与 fw4/nftables 集成）
+- `CONFIG_PACKAGE_luci-app-upnp=y`、`CONFIG_PACKAGE_luci-i18n-upnp-zh-cn=y`（LuCI 页面与中文翻译）
+- `patches/0003-zte-reject-raw-fit-sysupgrade.patch`：`platform_check_image` / `platform_do_upgrade` 拒绝原始 FIT/initramfs；`sysupgrade` 只能使用完整 tar
 - **`# CONFIG_RUBY_ENABLE_YJIT is not set`**：ruby 默认开 YJIT 会把 `rust/host` 拉进来（241 MB 源码 + 几十分钟编译）；OpenClash 不需要 YJIT，关掉即可。
 - 已删除 nikki 相关包（`nikki` / `luci-app-nikki` / `mihomo-meta` / `yq-prebuilt`）。
 
@@ -77,9 +85,11 @@ make -j8
 | 两个 `make -j8` 同时跑 | 前一次失败后的子任务还在跑 | 杀干净旧进程树再重跑 |
 | `defunct` 进程导致 make 卡住 | 僵尸进程耗尽 jobserver token | 重启容器 |
 | `no rule` / `tmp` permission denied | 清理 `tmp` 后 `/build` 所有者变了 | `chown -R builder:builder /build` |
+| `sysupgrade` 接受了 `initramfs.itb`，重启后内核 panic | `nand_do_flash_file()` 把原始 FIT 当作 kernel-only 升级，创建 UBI `kernel` 卷并删除 `rootfs` | v4.2 的 `platform_check_image` 已拒绝 raw FIT；旧版本救砖见 `docs/TROUBLESHOOTING.md` 第 8 节 |
 
 ## 备注
 
 - 本仓库的 `.config` 里 u-boot 分区是可写的（`0001` 补丁）。这为了能在内存版里改 U-Boot env。
 - 编译产物里 `luci-app-openclash` 只有界面与脚本，**Clash 内核不在固件里**，需要首次运行时在线下载。
 - `initramfs.itb` 24 MB > kernel 槽 16 MB，只能 TFTP 引导进内存；原厂免拆流程要用的 `kinit` 引导请用 15.5 MB 的旧内存版（见 `docs/NO-SERIAL.md`）。
+- **不要用 `sysupgrade` 刷 `initramfs.itb`**：只能刷 `…-sysupgrade.bin`。v4.2 起原始 FIT/initramfs 会被升级校验拒绝。

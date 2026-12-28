@@ -91,3 +91,67 @@ ZX279133 的移植只有 F7615MV30 一版；F7005MV3 那套按自己的分区表
 | `tmp` / 权限错误 | 清理 `tmp` 后 `/build` 所有者变化；`chown -R builder:builder /build` |
 | `.apk ... version is invalid`（`~unknown`） | 没有 `.git`，放 `version` 文件 |
 | `u-boot` 分区 Permission denied（ZWRT 内） | DTS 标了只读；用补丁重编译 |
+
+## 8. `sysupgrade` 后 UBI 只有 `kernel` + `rootfs_data`，内核 panic
+
+### 现象（实测 SN `3384494CBCDF262F6`）
+
+- 串口日志：Linux 7.3.10 能启动，UBI 也能 attach，但始终没有 `ubiblock` 创建消息，随后：
+  `VFS: Cannot open root device "" or unknown-block(0,0)` → `Kernel panic - not syncing: VFS: Unable to mount root fs`
+- 在 RAM initramfs 里执行 `ubinfo -a`，只有两个卷：
+  - `kernel`：192 LEBs / 24,379,392 B，内容是 24,259,668 B 的 v4.1 `initramfs.itb` FIT（`kernel-1` + `initrd-1` + `fdt-1`）
+  - `rootfs_data`：1645 LEBs，空
+  - **没有 `rootfs` 卷**。内核 `265-mtd-ubi-auto-rootfs-ubiblock.patch` 只对名字叫 `rootfs` 的卷创建 ubiblock，所以 `ROOT_DEV` 一直是 0。
+
+这不是 7.3.10 内核回归；v4.1 内核本身没有问题。
+
+### 根因
+
+- 当时升级的是 `…-initramfs.itb`（原始 FIT），不是 `…-sysupgrade.bin`（tar）。
+- `nand_do_flash_file()` 会识别 `fit` 并调用 `nand_upgrade_fit()`：把 FIT 写进 UBI 的 `kernel` 卷，同时不写 `root`，于是原来的 `rootfs` 被删除，UBI 只剩 `kernel` + `rootfs_data`。
+- v4.1 及更早版本的 `platform_check_image()` 在 raw-kernel + UBI 布局下调用 `nand_do_platform_check()`，而后者接受 `fit` 类型；所以 `sysupgrade -T initramfs.itb` 甚至会返回成功。
+- v4.2 已在 `platform_check_image()` 和 `platform_do_upgrade()` 里用 `zte_refuse_raw_fit()` 拒绝原始 FIT/initramfs，并提示必须使用完整 sysupgrade 包。
+
+### 恢复步骤
+
+1. TTL 进 U-Boot，TFTP 引导 RAM initramfs（15.5 MB 的 `i2.itb`，或 v4.2 的 `initramfs.itb`）：
+
+   ```
+   tftpboot 0x88000000 i2.itb
+   bootm 0x88000000#config-1
+   ```
+
+   TFTP 服务端配置见 `docs/FLASH-TTL.md`。如果已经能从 ssh 进入内存系统，直接跳过这一步。
+
+2. 在 RAM 系统里确认 UBI 卷名：
+
+   ```
+   ubinfo -a | grep -E "Name:|Volumes count"
+   ```
+
+   若只有 `kernel` 和 `rootfs_data`，且 `kernel` 卷里是 FIT（`dd if=/dev/ubi0_0 bs=4 count=1 | hexdump -C` 看到 `d00dfeed`），就是本问题。
+
+3. 重建 UBI，并刷**正式** sysupgrade 包：
+
+   ```
+   # 先把 …-v4.2-sysupgrade.bin 放到 /tmp；不要放 initramfs.itb
+   ubidetach -m 4 2>/dev/null
+   ubiformat /dev/mtd4 -y
+   sysupgrade -n /tmp/zwrt-f7015tv3-openclash-myos-v4.2-sysupgrade.bin
+   ```
+
+   不需要手动建 UBI 卷；`sysupgrade` 会把 kernel 写入 mtd3，并创建 `rootfs` + `rootfs_data`。
+
+4. 重启后正常日志应包含：
+
+   ```
+   block ubiblock0_0: created from ubi0:0(rootfs)
+   ubiblock: device ubiblock0_0 (rootfs) set to be root filesystem
+   ```
+
+5. 错误的 sysupgrade 已经删除了原来的 `rootfs_data`，所以网络、PPPoE、OpenClash 等用户配置不会自动恢复；出厂 SN/MAC/LOID 在 `parameter tags` 分区（mtd2）里，未受影响。恢复后需要重新配置，或从自己的配置备份中恢复。
+
+### 以后怎么刷
+
+- 正式固件只用 `…-sysupgrade.bin`；`…-initramfs.itb` 只用于 TFTP/U-Boot 引导到内存，**绝不能**用 LuCI / `sysupgrade` 刷写。
+- v4.2 起固件会在升级校验阶段拒绝 raw FIT；v4.1 及更早版本没有这层保护，建议先升级到 v4.2。

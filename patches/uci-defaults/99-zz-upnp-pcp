@@ -1,0 +1,15 @@
+#!/bin/sh
+# Enable UPnP IGD and PCP/NAT-PMP by default.
+# miniupnpd maps enable_natpmp=1 to enable_pcp_pmp=yes (PCP + NAT-PMP).
+[ -x /usr/sbin/miniupnpd ] || exit 0
+[ -f /etc/config/upnpd ] || exit 0
+
+uci -q set upnpd.config.enabled='1'
+uci -q set upnpd.config.enable_upnp='1'
+uci -q set upnpd.config.enable_natpmp='1'
+uci -q commit upnpd
+
+# Create the S94miniupnpd boot symlink and let the iface hotplug start the
+# daemon once a WAN interface is configured and comes up.
+/etc/init.d/miniupnpd enable
+exit 0

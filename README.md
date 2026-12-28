@@ -1,4 +1,4 @@
-# ZTE F7015TV3 — ZWRT 定制固件（MYOS-NEW 无 Wi-Fi 主题 + OpenClash）
+# ZTE F7015TV3 — ZWRT 定制固件（MYOS-NEW 无 Wi-Fi 主题 + OpenClash + UPnP/PCP）
 
 基于 [fxfall/ZWRT](https://github.com/fxfall/ZWRT)（ImmortalWrt 25.12 / Linux 7.3 / ZX279133）
 为 **中兴 ZXHN F7015TV3（电信 10G PON 光猫，无 Wi-Fi）** 定制的固件。
@@ -8,25 +8,32 @@
 - **MYOS-NEW 无 Wi-Fi 主题**（来自 [zxl8888888888/an7581-Mos](https://github.com/zxl8888888888/an7581-Mos) 的 `luci-theme-myos-new`，v1.2.3-**r12**）
   - r12 针对无 Wi-Fi 机型：状态巡检跳过 `network.wireless` / `iwinfo` 采集，标记 `wireless_supported=false`，前端不再显示无线卡片与无线错误
 - **[OpenClash](https://github.com/vernesong/OpenClash) 0.48.002**（替代了之前的 nikki）
+- **UPnP IGD + PCP/NAT-PMP**：`miniupnpd-nftables` 2.3.9 + `luci-app-upnp`，首次启动自动启用；LuCI 中文界面
+- **升级保护（v4.2）**：拒绝把原始 FIT/initramfs 镜像当 `sysupgrade` 包，避免误刷 `initramfs.itb` 导致 UBI `rootfs` 卷丢失
 - **LAN DHCP 默认开启**（上游默认是关闭的，因为板级 `board.json` 为空）
 
 > 上游已同步到 ZWRT `next` 分支 **`770b9f0c`**（2026-12-28，新增 ZXHN G301 支持等）。
 
 ## 固件下载
 
-在 [Releases](../../releases) 里下载 `zwrt-f7015tv3-openclash-myos-v4.1-sysupgrade.bin`（约 26 MB）。
+在 [Releases](../../releases) 里下载 `zwrt-f7015tv3-openclash-myos-v4.2-sysupgrade.bin`（约 26 MB）。
 
 | 文件 | 用途 |
 | :--- | :--- |
-| `zwrt-f7015tv3-openclash-myos-v4.1-sysupgrade.bin` | **正式固件**，LuCI 刷机用这个 |
-| `zwrt-f7015tv3-openclash-myos-v4.1-initramfs.itb` | 内存版，仅用于 TFTP 引导/救砖（24 MB，**超出 16 MB kernel 槽，不能写入 kernel 分区**） |
+| `zwrt-f7015tv3-openclash-myos-v4.2-sysupgrade.bin` | **正式固件**，LuCI / 系统升级用这个 |
+| `zwrt-f7015tv3-openclash-myos-v4.2-initramfs.itb` | 内存版，仅用于 TFTP 引导/救砖（24 MB，**超出 16 MB kernel 槽，不能写入 kernel 分区**） |
 
-校验（release v4.1）：
+校验（release v4.2）：
 
 ```
-sysupgrade.bin  7355ad41b4f1973aa23e88e99bb8217ce6444f39edc43ebe2856fa2e3b616aff  (26,665,228 bytes)
-initramfs.itb   9bc1374071e7143ab4104b1cabf55cfd805230117a397d265b8d19b9a16ea578  (24,259,668 bytes)
+sysupgrade.bin  9c43b62d9cdfddb7db5142c192d5195664d869b1bc762b0121b2d5f00cae56d7  (26,757,388 bytes)
+initramfs.itb   3147cce3272cad31350fc6c0d2c336d8a213f4e3cb14051b24162c555e07150c  (24,342,656 bytes)
 ```
+
+> ⚠️ **`initramfs.itb` 绝不能通过 LuCI / `sysupgrade` 刷写**。它只能通过 TFTP/U-Boot 引导到内存。
+> v4.1 及更早版本的 `sysupgrade` 会把原始 FIT 当作内核升级包，创建 UBI `kernel` 卷并删除 `rootfs`，
+> 造成内核 panic、无限重启。v4.2 已在升级校验中拒绝原始 FIT/initramfs。
+> 如果已经踩到这个坑，恢复步骤见 `docs/TROUBLESHOOTING.md` 第 8 节。
 
 ## 硬件与分区
 
@@ -44,7 +51,7 @@ initramfs.itb   9bc1374071e7143ab4104b1cabf55cfd805230117a397d265b8d19b9a16ea578
 
 ### A. 已经跑 ZWRT / OpenWrt（最简单）
 
-LuCI → 系统 → 备份/固件升级 → 选 `…-v4.1-sysupgrade.bin` → **不要勾「保留配置」** → 刷写。
+LuCI → 系统 → 备份/固件升级 → 选 `…-v4.2-sysupgrade.bin` → **不要勾「保留配置」** → 刷写。
 约 45–60 秒后重启，浏览器 `⌘⇧R` 强刷。
 
 ### B. 原厂固件、不想拆机
@@ -62,6 +69,10 @@ LuCI → 系统 → 备份/固件升级 → 选 `…-v4.1-sysupgrade.bin` → **
 
 ## 版本记录
 
+- **v4.2**（2026-12-28）
+  - 修复误刷 `initramfs.itb` 导致 UBI `rootfs` 丢失的变砖路径：`platform_check_image` / `platform_do_upgrade` 拒绝原始 FIT/initramfs，必须使用含 kernel+rootfs 的 sysupgrade tar
+  - 新增 **UPnP IGD + PCP/NAT-PMP**：`miniupnpd-nftables` 2.3.9 + `luci-app-upnp` + `zh-cn`，首次启动脚本自动启用；`enable_natpmp=1` 会同时打开 PCP/NAT-PMP（`enable_pcp_pmp=yes`）
+  - 保留 v4.1 的主题修复、内置 oaf.db、OpenClash 等
 - **v4.1**（2026-12-28）
   - 主题 `model_has_wireless` 补丁：F7015TV3/F7005TV3/F7015UV3b 等无 Wi-Fi 型号不再采集
     `network.wireless` / `iwinfo`，并加 `/sys/class/ieee80211` 兜底，消除「部分采集源暂不可用」无线错误
@@ -85,6 +96,8 @@ LuCI → 系统 → 备份/固件升级 → 选 `…-v4.1-sysupgrade.bin` → **
 | 首次启动自动开启 LAN DHCPv4 | `patches/uci-defaults/99-zte-onu-dhcp` |
 | 首次启动默认选 MYOS-NEW 主题（脚本排序必须在 `99-zx279133-theme` 之后） | `patches/uci-defaults/99-zz-myos-theme` |
 | 主题 `model_has_wireless`：无 Wi-Fi 型号跳过 wireless/iwinfo | `patches/0002-myos-no-wireless.patch` |
+| 拒绝原始 FIT/initramfs 升级包（v4.2 防误刷） | `patches/0003-zte-reject-raw-fit-sysupgrade.patch` |
+| 首次启动启用 UPnP IGD + PCP/NAT-PMP | `patches/uci-defaults/99-zz-upnp-pcp` |
 | ZTE SQM 应用特征库 `oaf.db`（887 应用 / 1466 域名，ZOAF v2） | `oaf/oaf.db`（源 `oaf/signatures.src`，转换 `tools/convert_oaf.py`） |
 | 加入 `luci-theme-myos-new`（r12 无 Wi-Fi 版，来自 an7581-Mos） | 见 `docs/BUILD.md` |
 | 加入 `luci-app-openclash`（0.48.002，来自 vernesong/OpenClash） | 见 `docs/BUILD.md` |
@@ -97,6 +110,7 @@ LuCI → 系统 → 备份/固件升级 → 选 `…-v4.1-sysupgrade.bin` → **
 - **电话口（POTS）没有驱动**。源码 DTS 明确写着 `POTS is not supported by the open-source driver stack`。
 - **网页版 U-Boot（bootweb）不支持 ZX279133**。
 - **initramfs 24 MB > kernel 槽 16 MB**，只能 TFTP 引导进内存，不能写进 kernel 分区。
+- **UPnP IGD / PCP/NAT-PMP 需要先配置 WAN 接口**；`miniupnpd` 会从 ubus 自动发现 WAN，也可在 LuCI 的 UPnP 页面手动指定外部接口。
 - **OpenClash 内核需自行下载**：`luci-app-openclash` 只带界面与脚本（约 3 MB），首次使用要在 OpenClash 设置里在线下载 Clash 内核，或手动放到 `/etc/openclash/core/`。
 - 原厂系统（kernel1/kernel2/framework/plugin_data）会被 UBI 覆盖，**回退原厂需要厂商完整固件包**。
 - 主题的 Lua 控制器里有个 `opkg status` 调用，而本系统用 apk 包管理，只影响主题里一处状态显示。
