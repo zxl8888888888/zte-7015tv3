@@ -1,4 +1,4 @@
-# ZTE F7015TV3 — ZWRT 定制固件（MYOS-NEW 无 Wi-Fi 主题 + OpenClash + UPnP/PCP）
+# ZTE F7015TV3 — ZWRT 定制固件（MYOS-NEW/Vantage 主题 + OpenClash + UPnP/PCP）
 
 基于 [fxfall/ZWRT](https://github.com/fxfall/ZWRT)（ImmortalWrt 25.12 / Linux 7.3 / ZX279133）
 为 **中兴 ZXHN F7015TV3（电信 10G PON 光猫，无 Wi-Fi）** 定制的固件。
@@ -7,6 +7,9 @@
 
 - **MYOS-NEW 无 Wi-Fi 主题**（来自 [zxl8888888888/an7581-Mos](https://github.com/zxl8888888888/an7581-Mos) 的 `luci-theme-myos-new`，v1.2.3-**r12**）
   - r12 针对无 Wi-Fi 机型：状态巡检跳过 `network.wireless` / `iwinfo` 采集，标记 `wireless_supported=false`，前端不再显示无线卡片与无线错误
+- **Vantage 主题 + Dashboard**（[anothaDev/luci-theme-vantage](https://github.com/anothaDev/luci-theme-vantage) **1.5.1**）：`luci-theme-vantage` + `luci-app-vantage` + 中文语言包；主题列表保留 `Mos` 与 `Vantage`，默认主题仍是 MYOS
+- **手动城市天气**：左下角天气不再用 IP 自动定位；点击“选择城市”搜索并选择（Open-Meteo Geocoding），城市保存到 `luci.main.weather_*`，升级保留
+- **主题列表/选择修复（v4.3）**：删除重复的 `MYOS_NEW`，只保留一个 `Mos`；升级时通过保存/恢复脚本保留管理员当前主题，不会被 Design/Bootstrap 默认脚本改回
 - **[OpenClash](https://github.com/vernesong/OpenClash) 0.48.002**（替代了之前的 nikki）
 - **UPnP IGD + PCP/NAT-PMP**：`miniupnpd-nftables` 2.3.9 + `luci-app-upnp`，首次启动自动启用；LuCI 中文界面
 - **升级保护（v4.2）**：拒绝把原始 FIT/initramfs 镜像当 `sysupgrade` 包，避免误刷 `initramfs.itb` 导致 UBI `rootfs` 卷丢失
@@ -16,23 +19,23 @@
 
 ## 固件下载
 
-在 [Releases](../../releases) 里下载 `zwrt-f7015tv3-openclash-myos-v4.2-sysupgrade.bin`（约 26 MB）。
+在 [Releases](../../releases) 里下载 `zwrt-f7015tv3-openclash-myos-v4.3-sysupgrade.bin`（约 27 MB）。
 
 | 文件 | 用途 |
 | :--- | :--- |
-| `zwrt-f7015tv3-openclash-myos-v4.2-sysupgrade.bin` | **正式固件**，LuCI / 系统升级用这个 |
-| `zwrt-f7015tv3-openclash-myos-v4.2-initramfs.itb` | 内存版，仅用于 TFTP 引导/救砖（24 MB，**超出 16 MB kernel 槽，不能写入 kernel 分区**） |
+| `zwrt-f7015tv3-openclash-myos-v4.3-sysupgrade.bin` | **正式固件**，LuCI / 系统升级用这个 |
+| `zwrt-f7015tv3-openclash-myos-v4.3-initramfs.itb` | 内存版，仅用于 TFTP 引导/救砖（24 MB，**超出 16 MB kernel 槽，不能写入 kernel 分区**） |
 
-校验（release v4.2）：
+校验（release v4.3）：
 
 ```
-sysupgrade.bin  9c43b62d9cdfddb7db5142c192d5195664d869b1bc762b0121b2d5f00cae56d7  (26,757,388 bytes)
-initramfs.itb   3147cce3272cad31350fc6c0d2c336d8a213f4e3cb14051b24162c555e07150c  (24,342,656 bytes)
+sysupgrade.bin  36d921b33e684ffbb16e0fb3360409d775f4e8a85bd349ee4d16d4b181c41af9  (27,197,708 bytes)
+initramfs.itb   1681c65c2a696c631a79bb4598d6a0af9e4ddb9cf9dacfcda7ae304666be1ee4  (24,726,636 bytes)
 ```
 
 > ⚠️ **`initramfs.itb` 绝不能通过 LuCI / `sysupgrade` 刷写**。它只能通过 TFTP/U-Boot 引导到内存。
 > v4.1 及更早版本的 `sysupgrade` 会把原始 FIT 当作内核升级包，创建 UBI `kernel` 卷并删除 `rootfs`，
-> 造成内核 panic、无限重启。v4.2 已在升级校验中拒绝原始 FIT/initramfs。
+> 造成内核 panic、无限重启。v4.2 起已在升级校验中拒绝原始 FIT/initramfs。
 > 如果已经踩到这个坑，恢复步骤见 `docs/TROUBLESHOOTING.md` 第 8 节。
 
 ## 硬件与分区
@@ -51,8 +54,10 @@ initramfs.itb   3147cce3272cad31350fc6c0d2c336d8a213f4e3cb14051b24162c555e07150c
 
 ### A. 已经跑 ZWRT / OpenWrt（最简单）
 
-LuCI → 系统 → 备份/固件升级 → 选 `…-v4.2-sysupgrade.bin` → **不要勾「保留配置」** → 刷写。
-约 45–60 秒后重启，浏览器 `⌘⇧R` 强刷。
+LuCI → 系统 → 备份/固件升级 → 选 `…-v4.3-sysupgrade.bin` → **建议保留配置** → 刷写。
+通常 1–2 分钟后重启（备份配置较慢时请多等一会儿），浏览器 `⌘⇧R` 强刷。
+
+> v4.3 会保留 WAN/PPPoE、root 密码和当前主题；主题迁移脚本会清理重复项并恢复你原来选择的主题。只有想彻底重置时才取消“保留配置”。
 
 ### B. 原厂固件、不想拆机
 
@@ -69,6 +74,12 @@ LuCI → 系统 → 备份/固件升级 → 选 `…-v4.2-sysupgrade.bin` → **
 
 ## 版本记录
 
+- **v4.3**（2026-12-29）
+  - 主题列表修复：去掉重复的 `MYOS_NEW`，只保留一个 `Mos`，并加入 `Vantage`；默认主题仍为 MYOS
+  - 升级保留当前主题：新增 `20-zz-myos-theme-save` + `99-zz-myos-theme` 恢复逻辑，避免 Design/Bootstrap 的默认脚本在每次新 rootfs 上把主题改回 design
+  - 手动城市天气：移除 IP 自动定位；左下角天气卡片支持搜索/选择城市，城市保存到 `luci.main.weather_*`，30 分钟缓存
+  - 加入 `anothaDev/luci-theme-vantage` 1.5.1（主题 + Dashboard + zh-cn）；`luci-app-vantage` 让 `/admin/dashboard` 显示 Vantage 实时面板，无 Wi-Fi 设备按 wired-only 降级
+  - 保留 v4.2 的 raw FIT 升级保护、UPnP IGD + PCP/NAT-PMP、oaf.db、OpenClash 等
 - **v4.2**（2026-12-28）
   - 修复误刷 `initramfs.itb` 导致 UBI `rootfs` 丢失的变砖路径：`platform_check_image` / `platform_do_upgrade` 拒绝原始 FIT/initramfs，必须使用含 kernel+rootfs 的 sysupgrade tar
   - 新增 **UPnP IGD + PCP/NAT-PMP**：`miniupnpd-nftables` 2.3.9 + `luci-app-upnp` + `zh-cn`，首次启动脚本自动启用；`enable_natpmp=1` 会同时打开 PCP/NAT-PMP（`enable_pcp_pmp=yes`）
@@ -94,12 +105,15 @@ LuCI → 系统 → 备份/固件升级 → 选 `…-v4.2-sysupgrade.bin` → **
 | :--- | :--- |
 | u-boot 分区改为可写（否则内存版里改不了 U-Boot env） | `patches/0001-f7015tv3-u-boot-writable.patch` |
 | 首次启动自动开启 LAN DHCPv4 | `patches/uci-defaults/99-zte-onu-dhcp` |
-| 首次启动默认选 MYOS-NEW 主题（脚本排序必须在 `99-zx279133-theme` 之后） | `patches/uci-defaults/99-zz-myos-theme` |
 | 主题 `model_has_wireless`：无 Wi-Fi 型号跳过 wireless/iwinfo | `patches/0002-myos-no-wireless.patch` |
 | 拒绝原始 FIT/initramfs 升级包（v4.2 防误刷） | `patches/0003-zte-reject-raw-fit-sysupgrade.patch` |
+| 手动天气城市（移除 IP 自动定位） | `patches/0004-myos-weather-manual-city.patch` |
+| 主题列表只保留 Mos + Vantage，并在升级时保留管理员当前主题 | `patches/0005-myos-theme-list-vantage.patch`、`patches/uci-defaults/20-zz-myos-theme-save`、`patches/uci-defaults/99-zz-myos-theme` |
+| Vantage 主题注册但不强制切换默认主题 | `patches/0006-vantage-register-without-default.patch` |
 | 首次启动启用 UPnP IGD + PCP/NAT-PMP | `patches/uci-defaults/99-zz-upnp-pcp` |
 | ZTE SQM 应用特征库 `oaf.db`（887 应用 / 1466 域名，ZOAF v2） | `oaf/oaf.db`（源 `oaf/signatures.src`，转换 `tools/convert_oaf.py`） |
 | 加入 `luci-theme-myos-new`（r12 无 Wi-Fi 版，来自 an7581-Mos） | 见 `docs/BUILD.md` |
+| 加入 Vantage 主题 + Dashboard（1.5.1，来自 anothaDev/luci-theme-vantage） | 见 `docs/BUILD.md` |
 | 加入 `luci-app-openclash`（0.48.002，来自 vernesong/OpenClash） | 见 `docs/BUILD.md` |
 | 关闭 `RUBY_ENABLE_YJIT` | `config/zwrt-f7015tv3-openclash-myos.config` |
 | 完整 `.config`（含所有开关） | `config/zwrt-f7015tv3-openclash-myos.config` |
@@ -111,6 +125,8 @@ LuCI → 系统 → 备份/固件升级 → 选 `…-v4.2-sysupgrade.bin` → **
 - **网页版 U-Boot（bootweb）不支持 ZX279133**。
 - **initramfs 24 MB > kernel 槽 16 MB**，只能 TFTP 引导进内存，不能写进 kernel 分区。
 - **UPnP IGD / PCP/NAT-PMP 需要先配置 WAN 接口**；`miniupnpd` 会从 ubus 自动发现 WAN，也可在 LuCI 的 UPnP 页面手动指定外部接口。
+- **Vantage Dashboard 会占用 `/admin/dashboard`**（默认主题仍是 MYOS，`/admin/myos` 仍是 MYOS 首页）；无 Wi-Fi 设备上 `luci.vantage wireless` 返回空对象，面板按 wired-only 显示。
+- **天气城市需要手动选择**，且路由器需能访问 Open-Meteo；左下角未选择城市时会显示“选择城市”。城市设置保存在 `luci.main.weather_*`。
 - **OpenClash 内核需自行下载**：`luci-app-openclash` 只带界面与脚本（约 3 MB），首次使用要在 OpenClash 设置里在线下载 Clash 内核，或手动放到 `/etc/openclash/core/`。
 - 原厂系统（kernel1/kernel2/framework/plugin_data）会被 UBI 覆盖，**回退原厂需要厂商完整固件包**。
 - 主题的 Lua 控制器里有个 `opkg status` 调用，而本系统用 apk 包管理，只影响主题里一处状态显示。
@@ -129,6 +145,7 @@ LuCI → 系统 → 备份/固件升级 → 选 `…-v4.2-sysupgrade.bin` → **
 
 - [fxfall/ZWRT](https://github.com/fxfall/ZWRT) — ZX279133 的 ImmortalWrt 适配
 - [zxl8888888888/an7581-Mos](https://github.com/zxl8888888888/an7581-Mos) — MYOS-NEW（Mos）无 Wi-Fi 主题
+- [anothaDev/luci-theme-vantage](https://github.com/anothaDev/luci-theme-vantage) — Vantage 主题与 Dashboard
 - [vernesong/OpenClash](https://github.com/vernesong/OpenClash) — OpenClash
 - [Septrum101/zteOnu](https://github.com/Septrum101/zteOnu) — webFac 工厂模式工具
 - [qiudz/zte-f7015tv3-telnet-solidify](https://github.com/qiudz/zte-f7015tv3-telnet-solidify) — F7015TV3 webFac 协议分析

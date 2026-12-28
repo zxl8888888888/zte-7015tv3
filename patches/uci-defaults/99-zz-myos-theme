@@ -1,13 +1,33 @@
 #!/bin/sh
-# Make MYOS-NEW the default LuCI theme.
-# Must sort AFTER 99-zx279133-theme, which forces /luci-static/design on a
-# fresh install; otherwise the theme selected here would be overwritten.
+# Keep exactly one MYOS theme entry (Mos) and preserve the administrator's
+# current theme across upgrades. Vantage is a separate registered theme.
+# Must sort AFTER the theme packages' 98/99 scripts.
 [ -d /www/luci-static/myos-new ] || exit 0
-marker="$(uci -q get luci.main.myos_theme)"
-[ "$marker" = myos-v1 ] && exit 0
-uci -q set luci.themes.MYOS_NEW=/luci-static/myos-new
-uci -q set luci.main.mediaurlbase=/luci-static/myos-new
-uci -q set luci.main.resourcebase=/luci-static/resources
-uci -q set luci.main.myos_theme=myos-v1
+old_marker="$(uci -q get luci.main.myos_theme)"
+[ "$old_marker" = "myos-v3" ] && exit 0
+
+# Remove old aliases that point at the same MYOS theme, but leave Vantage.
+for t in $(uci -q show luci.themes 2>/dev/null | sed -n 's/^luci\.themes\.\([^.=]*\)=.*/\1/p'); do
+	[ "$t" = "Mos" ] && continue
+	v="$(uci -q get "luci.themes.$t")"
+	[ "$v" = "/luci-static/myos-new" ] && uci -q delete "luci.themes.$t"
+done
+uci -q set luci.themes.Mos='/luci-static/myos-new'
+
+if [ -z "$old_marker" ]; then
+	# Fresh install: MYOS is the default.
+	uci -q set luci.main.mediaurlbase='/luci-static/myos-new'
+else
+	# Upgrade: restore the theme that was selected before the package
+	# theme defaults ran (e.g. MYOS or Vantage).
+	saved="$(cat /tmp/myos-theme-before 2>/dev/null)"
+	if [ -n "$saved" ] && [ -d "/www$saved" ]; then
+		uci -q set luci.main.mediaurlbase="$saved"
+	else
+		uci -q set luci.main.mediaurlbase='/luci-static/myos-new'
+	fi
+fi
+uci -q set luci.main.resourcebase='/luci-static/resources'
+uci -q set luci.main.myos_theme='myos-v3'
 uci -q commit luci
 exit 0

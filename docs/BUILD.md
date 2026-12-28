@@ -24,6 +24,11 @@ cd ZWRT
 git clone --depth 1 https://github.com/zxl8888888888/an7581-Mos.git /tmp/mos
 mkdir -p package/myos && cp -r /tmp/mos/package/luci-theme-myos-new package/myos/
 
+#    Vantage 1.5.1：主题 + Dashboard（luci-app-vantage）
+git clone --depth 1 --branch v1.5.1 https://github.com/anothaDev/luci-theme-vantage.git /tmp/vantage
+mkdir -p package/vantage
+cp -r /tmp/vantage/luci-theme-vantage /tmp/vantage/luci-app-vantage package/vantage/
+
 #    OpenClash：只需要 luci-app-openclash（内核运行时自行下载）
 git clone --depth 1 https://github.com/vernesong/OpenClash.git /tmp/openclash
 mkdir -p package/openclash && cp -r /tmp/openclash/luci-app-openclash package/openclash/
@@ -34,10 +39,19 @@ patch -p1 < patches/0001-f7015tv3-u-boot-writable.patch
 #    b) 首次启动开 DHCP / 默认切 MYOS 主题（注意排序要在 99-zx279133-theme 之后）
 install -m755 patches/uci-defaults/99-zte-onu-dhcp \
       target/linux/zte/base-files/etc/uci-defaults/
+install -m755 patches/uci-defaults/20-zz-myos-theme-save \
+      target/linux/zte/base-files/etc/uci-defaults/
 install -m755 patches/uci-defaults/99-zz-myos-theme \
       target/linux/zte/base-files/etc/uci-defaults/
 #    c) 主题：无 Wi-Fi 型号不采集 wireless/iwinfo（模型名单 + /sys/class/ieee80211 兜底）
 (cd package/myos/luci-theme-myos-new && patch -p1 < ../../../patches/0002-myos-no-wireless.patch)
+#    c2) v4.3：手动城市天气（移除 IP 自动定位）与主题列表去重（Mos + Vantage）
+(cd package/myos/luci-theme-myos-new && \
+ patch -p1 < ../../../patches/0004-myos-weather-manual-city.patch && \
+ patch -p1 < ../../../patches/0005-myos-theme-list-vantage.patch)
+#    c3) v4.3：Vantage 只注册主题，不把默认主题改成 Vantage
+(cd package/vantage/luci-theme-vantage && \
+ patch -p1 < ../../../patches/0006-vantage-register-without-default.patch)
 #    d) 内置 ZTE SQM 应用特征库 oaf.db（887 应用 / 1466 域名，ZOAF v2）
 install -D -m644 oaf/oaf.db target/linux/zte/base-files/etc/sqm-npu/oaf.db
 #    e) 拒绝把原始 FIT/initramfs 当作 sysupgrade 包（v4.2 防误刷）
@@ -60,9 +74,16 @@ make -j8
 `zwrt-zte-zx279133-zte_f7015tv3-initramfs.itb` 与
 `zwrt-zte-zx279133-zte_f7015tv3-squashfs-sysupgrade.bin`。
 
-## 配置要点（v4.2）
+## 配置要点（v4.3）
 
 - `CONFIG_PACKAGE_luci-theme-myos-new=y`（r12 无 Wi-Fi 主题 + no-wireless 补丁）
+- `CONFIG_PACKAGE_luci-theme-vantage=y`、`CONFIG_PACKAGE_luci-app-vantage=y`（Vantage 1.5.1，主题 + Dashboard）
+- `CONFIG_PACKAGE_luci-i18n-vantage-theme-zh-cn=y`、`CONFIG_PACKAGE_luci-i18n-vantage-zh-cn=y`（Vantage 中文语言包）
+- Vantage 的依赖会拉入 `rpcd-mod-iwinfo`、`rpcd-mod-ucode`、`ucode-mod-uci`、`ucode-mod-ubus`、`ucode-mod-fs`、`ucode-mod-rtnl`、`ucode-mod-nl80211`；完整 `.config` 已包含后两项，`make defconfig` 不要把它们裁掉
+- `patches/0005` + `20-zz-myos-theme-save` / `99-zz-myos-theme`：主题列表只保留 `Mos` 和 `Vantage`；升级时先保存 `luci.main.mediaurlbase`，再在主题包默认脚本之后恢复管理员当前主题。默认仍是 MYOS
+- `patches/0006`：上游 `30_luci-theme-vantage` 在新装时会自行把默认主题改成 Vantage，本固件改为只注册 `Vantage`，不修改 `mediaurlbase`
+- 天气城市由用户在左下角天气卡片搜索选择（Open-Meteo Geocoding），坐标保存在 `luci.main.weather_city/region/country/lat/lon`；无自动定位，所以未选择城市时显示“选择城市”
+- Vantage Dashboard 占用 `/admin/dashboard`（菜单覆盖），MYOS 首页仍是 `/admin/myos`；无 Wi-Fi 的 F7015TV3 上 `luci.vantage wireless` 返回空对象，面板走 wired-only 降级
 - 镜像内置 `/etc/sqm-npu/oaf.db`（见 `oaf/README.md`；重新生成用 `tools/convert_oaf.py` + ZWRT 的 `compile-oaf-db.py`）
 - `CONFIG_PACKAGE_luci-app-openclash=y`（会自动拉起 `ruby`、`ruby-yaml`、`dnsmasq-full`、`bash`、`curl`、`unzip`、`kmod-npu-tun`(PROVIDES kmod-tun) 等）
 - `CONFIG_PACKAGE_miniupnpd-nftables=y`（UPnP IGD + PCP/NAT-PMP，自动拉起 `libcap-ng` / `libuuid`；与 fw4/nftables 集成）
@@ -86,6 +107,10 @@ make -j8
 | `defunct` 进程导致 make 卡住 | 僵尸进程耗尽 jobserver token | 重启容器 |
 | `no rule` / `tmp` permission denied | 清理 `tmp` 后 `/build` 所有者变了 | `chown -R builder:builder /build` |
 | `sysupgrade` 接受了 `initramfs.itb`，重启后内核 panic | `nand_do_flash_file()` 把原始 FIT 当作 kernel-only 升级，创建 UBI `kernel` 卷并删除 `rootfs` | v4.2 的 `platform_check_image` 已拒绝 raw FIT；旧版本救砖见 `docs/TROUBLESHOOTING.md` 第 8 节 |
+| 升级后主题列表出现两个 Mos（`Mos`、`MYOS_NEW`） | 主题包的 `99-myos-new` 注册 `Mos`，旧的 `99-zz-myos-theme` 又注册 `MYOS_NEW`，二者指向同一份 `myos-new` | v4.3 的 `0005` 删除 `MYOS_NEW`；`99-zz-myos-theme` 只保留唯一的 `Mos`（marker `myos-v3`） |
+| 保留配置升级后默认主题被改回 `design` | 新 rootfs 上没有 `Design` 条目时，`30_luci-theme-design` 会把 `mediaurlbase` 写成 `/luci-static/design`；`30_luci-theme-bootstrap` 也可能重置；旧 `99-zz` 因 marker 已存在直接跳过 | v4.3 用 `20-zz-myos-theme-save` 在 30_* 前保存、`99-zz-myos-theme` 在 98/99 后恢复；不要再无条件早退，除非确认 30/98/99 都不会改 `mediaurlbase` |
+| 安装 Vantage 后默认主题被切到 Vantage | 上游 `30_luci-theme-vantage` 在新装且条目不存在时设置 `luci.main.mediaurlbase=/luci-static/vantage` | 使用 `0006` 补丁后的注册脚本；只 `set luci.themes.Vantage`，不写 `mediaurlbase` |
+| 天气显示 Taipei 等错误城市 | 旧实现由服务端用 IP 库（`ipwho.is` / `ipapi.co`）定位，PPPoE 出口位置不可靠 | v4.3 `0004` 已移除 `weather_locate`；用户在天气卡片搜索/选择城市，写入 UCI；检查 `uci show luci.main | grep weather` |
 
 ## 备注
 
