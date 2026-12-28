@@ -82,6 +82,12 @@ ZX279133 的移植只有 F7615MV30 一版；F7005MV3 那套按自己的分区表
 | busybox tftp 上传卡住 | 服务端从临时端口回 ACK，busybox 只认原端口；用 `tools/tftp_recv2.py`（同端口应答） |
 | tftp 传到一半断 | 关闭 telnet 会话时子进程被杀；保持会话或 `nohup` |
 | `/tmp` 写不下大分区 | 原厂 `/tmp` 只有 35 MB tmpfs；gzip 或分块 |
-| `go-bootstrap cannot be installed on linux/arm64` | 换预编译 mihomo/yq |
+| `go-bootstrap cannot be installed on linux/arm64` | 换预编译二进制（v4 起已移除 nikki/mihomo/yq，不再涉及） |
+| `zlib` 004/005 补丁 `Hunk FAILED` | 上游 zlib 1.3.1→1.3.2 后旧补丁残留；新版上游已删整套 zlib 补丁 → 删除残留旧文件 |
+| `dropbear` 旧补丁 0001–0008 失败 | dropbear 2026.95 已删除这些补丁 → 删除残留旧文件 |
+| `rust [host]` 编译极慢/卡在下载 | ruby YJIT 依赖 rust；关 `CONFIG_RUBY_ENABLE_YJIT` |
+| 同名大文件反复下载失败 | curl 垫片 `--max-time` 太短；用 `/usr/bin/curl` 手工下到 `dl/` 并核对 hash |
+| 两个 `make -j8` 同时跑 | 失败后旧进程树未退；杀干净旧树后重跑 |
+| `tmp` / 权限错误 | 清理 `tmp` 后 `/build` 所有者变化；`chown -R builder:builder /build` |
 | `.apk ... version is invalid`（`~unknown`） | 没有 `.git`，放 `version` 文件 |
 | `u-boot` 分区 Permission denied（ZWRT 内） | DTS 标了只读；用补丁重编译 |

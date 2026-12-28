@@ -1,28 +1,31 @@
-# ZTE F7015TV3 — ZWRT 定制固件（MYOS-NEW 主题 + nikki）
+# ZTE F7015TV3 — ZWRT 定制固件（MYOS-NEW 无 Wi-Fi 主题 + OpenClash）
 
 基于 [fxfall/ZWRT](https://github.com/fxfall/ZWRT)（ImmortalWrt 25.12 / Linux 7.3 / ZX279133）
 为 **中兴 ZXHN F7015TV3（电信 10G PON 光猫，无 Wi-Fi）** 定制的固件。
 
 在官方 ZWRT 基础上加入：
 
-- **MYOS-NEW 网页控制台**（来自 [zxl8888888888/an7581-an7583](https://github.com/zxl8888888888/an7581-an7583) 的 `luci-theme-myos-new`，v1.2.3-r11）
-- **[nikki](https://github.com/nikkinikki-org/OpenWrt-nikki) 透明代理**（mihomo 核心 1.19.35）
+- **MYOS-NEW 无 Wi-Fi 主题**（来自 [zxl8888888888/an7581-Mos](https://github.com/zxl8888888888/an7581-Mos) 的 `luci-theme-myos-new`，v1.2.3-**r12**）
+  - r12 针对无 Wi-Fi 机型：状态巡检跳过 `network.wireless` / `iwinfo` 采集，标记 `wireless_supported=false`，前端不再显示无线卡片与无线错误
+- **[OpenClash](https://github.com/vernesong/OpenClash) 0.48.002**（替代了之前的 nikki）
 - **LAN DHCP 默认开启**（上游默认是关闭的，因为板级 `board.json` 为空）
+
+> 上游已同步到 ZWRT `next` 分支 **`770b9f0c`**（2026-12-28，新增 ZXHN G301 支持等）。
 
 ## 固件下载
 
-在 [Releases](../../releases) 里下载 `zwrt-f7015tv3-nikki-myos-v3-sysupgrade.bin`（约 35 MB）。
+在 [Releases](../../releases) 里下载 `zwrt-f7015tv3-openclash-myos-v4-sysupgrade.bin`（约 26 MB）。
 
 | 文件 | 用途 |
 | :--- | :--- |
-| `zwrt-f7015tv3-nikki-myos-v3-sysupgrade.bin` | **正式固件**，LuCI 刷机用这个 |
-| `zwrt-f7015tv3-nikki-myos-v3-initramfs.itb` | 内存版，仅用于 TFTP 引导/救砖（32 MB，**超出 16 MB kernel 槽，不能写入 kernel 分区**） |
+| `zwrt-f7015tv3-openclash-myos-v4-sysupgrade.bin` | **正式固件**，LuCI 刷机用这个 |
+| `zwrt-f7015tv3-openclash-myos-v4-initramfs.itb` | 内存版，仅用于 TFTP 引导/救砖（24 MB，**超出 16 MB kernel 槽，不能写入 kernel 分区**） |
 
-校验（release v3.0）：
+校验（release v4.0）：
 
 ```
-sysupgrade.bin  6cb7f63dc8fa862f714c510355d1848cead19e09724318858c49ced75db64a6d
-initramfs.itb   7705a71f4024a8500d1ab8ad3bed6d8ec21b94bf47728f401e8b4c68a019af51
+sysupgrade.bin  6773f27b142a19bad63a63a436d13ca0ed60722057b46deb245e9bef9b6d8ab2  (26,644,748 bytes)
+initramfs.itb   002f2d1af835e0f26d40e56ac39cb56d1428fec77ac1d13cd22ed6c3c19c6d30  (24,246,948 bytes)
 ```
 
 ## 硬件与分区
@@ -41,14 +44,17 @@ initramfs.itb   7705a71f4024a8500d1ab8ad3bed6d8ec21b94bf47728f401e8b4c68a019af51
 
 ### A. 已经跑 ZWRT / OpenWrt（最简单）
 
-LuCI → 系统 → 备份/固件升级 → 选 `…-v3-sysupgrade.bin` → **不要勾「保留配置」** → 刷写。
+LuCI → 系统 → 备份/固件升级 → 选 `…-v4-sysupgrade.bin` → **不要勾「保留配置」** → 刷写。
 约 45–60 秒后重启，浏览器 `⌘⇧R` 强刷。
 
-### B. 原厂固件、不想拆机（本仓库实际走通的路径）
+### B. 原厂固件、不想拆机
 
 `docs/NO-SERIAL.md` 有完整步骤与设备侧证据：用 webFac v2 工厂模式拿临时 root telnet →
-只读备份 → 写 U-Boot env + 把 initramfs 放进空闲 kernel2 槽引导进内存版 → 写 env 指向 kernel →
-`ubiformat` + `sysupgrade -n`。全程不需要 TTL、不需要拆机。
+只读备份 → 写 U-Boot env + 把 **15.5 MB 的 initramfs** 放进空闲 kernel2 槽引导进内存版 →
+写 env 指向 kernel → `ubiformat` + `sysupgrade -n`。全程不需要 TTL、不需要拆机。
+
+> ⚠️ 关键：`kinit` 槽只有 16 MB，**必须用 15.5 MB 内存版**（`i2.itb` 这类），
+> 不能把 24 MB 的 v4 initramfs 塞进去，否则会因截断进入重启循环（需要 TTL 救砖）。
 
 ### C. 原厂固件 + TTL 串口
 
@@ -56,11 +62,15 @@ LuCI → 系统 → 备份/固件升级 → 选 `…-v3-sysupgrade.bin` → **�
 
 ## 版本记录
 
-- **v3.0**（2026-12-16）：UI 换成 [an7581-an7583](https://github.com/zxl8888888888/an7581-an7583) 的
-  `luci-theme-myos-new 1.2.3-r11`（主题目录 18M→464K，移除 media/products/shell.js，新增 app-shell.js）。
-  nikki 上游**无更新**（仍 `1.27.0` / `nikki 2026.12.12`），mihomo 最新 release 也是 `v1.19.35`。
-- **v2.0**：修复主题默认值被 `99-zx279133-theme` 覆盖的问题（新增 `99-zz-myos-theme`），LAN DHCP 默认开启。
-- **v1.0**：首次加入 MYOS-NEW 主题 + nikki。
+- **v4.0**（2026-12-28）
+  - 上游 ZWRT 同步到 `770b9f0c`
+  - 主题换成 [an7581-Mos](https://github.com/zxl8888888888/an7581-Mos) 的 **r12 无 Wi-Fi 版**
+  - **删除 nikki**（连同 mihomo / yq 预编译包），换成 **OpenClash 0.48.002**（依赖 ruby 3.4.13、dnsmasq-full、bash、curl、unzip）
+  - 关闭 ruby YJIT（`*_ENABLE_YJIT`），避免拉入 rust/host 长编译
+  - 清理上游已删除的旧补丁文件（dropbear 0001–0008、zlib 002–005）
+- **v3.0**（2026-12-16）：UI 换成 an7581-an7583 的 `luci-theme-myos-new 1.2.3-r11`
+- **v2.0**：修复主题默认值被 `99-zx279133-theme` 覆盖的问题（新增 `99-zz-myos-theme`），LAN DHCP 默认开启
+- **v1.0**：首次加入 MYOS-NEW 主题 + nikki
 
 ## 本仓库相对上游的改动
 
@@ -69,24 +79,20 @@ LuCI → 系统 → 备份/固件升级 → 选 `…-v3-sysupgrade.bin` → **�
 | u-boot 分区改为可写（否则内存版里改不了 U-Boot env） | `patches/0001-f7015tv3-u-boot-writable.patch` |
 | 首次启动自动开启 LAN DHCPv4 | `patches/uci-defaults/99-zte-onu-dhcp` |
 | 首次启动默认选 MYOS-NEW 主题（脚本排序必须在 `99-zx279133-theme` 之后） | `patches/uci-defaults/99-zz-myos-theme` |
-| 加入 `luci-theme-myos-new` | 见 `docs/BUILD.md` |
-| 加入 `nikki`、`luci-app-nikki` | 见 `docs/BUILD.md` |
-| `mihomo-meta` / `yq-prebuilt` 改为预编译 aarch64 包 | `patches/packages/` |
-| nikki 依赖 `yq` 改为 `yq-prebuilt` | `patches/nikki/0001-use-prebuilt-yq.patch` |
-| 完整 `.config`（含所有开关） | `config/zwrt-f7015tv3-nikki-myos.config` |
+| 加入 `luci-theme-myos-new`（r12 无 Wi-Fi 版，来自 an7581-Mos） | 见 `docs/BUILD.md` |
+| 加入 `luci-app-openclash`（0.48.002，来自 vernesong/OpenClash） | 见 `docs/BUILD.md` |
+| 关闭 `RUBY_ENABLE_YJIT` | `config/zwrt-f7015tv3-openclash-myos.config` |
+| 完整 `.config`（含所有开关） | `config/zwrt-f7015tv3-openclash-myos.config` |
 | 自制工具：静态 MTD 擦写/校验器、同端口 TFTP 接收器、串口代理 | `tools/` |
 
 ## 已知限制
 
-- **电话口（POTS）没有驱动**。源码 DTS 明确写着 `POTS is not supported by the open-source driver stack`，
-  原厂用的是闭源 `slc.ko / usrline.ko / tdm.ko` 那一套，开源栈里没有对应实现。
-- **网页版 U-Boot（bootweb）不支持 ZX279133**。通用的 `czghzh/ZTE-BootWeb` 只支持 ZX279131/132，
-  ZX279133 的移植只有 F7615MV30 一版，F7015TV3 没有。硬套会按错误分区表写入。
-- **initramfs 48 MB > kernel 槽 16 MB**，所以它只能 TFTP 引导进内存，不能写进 kernel 分区。
-- 原厂系统（kernel1/kernel2/framework/plugin_data）会被 UBI 覆盖，**回退原厂需要厂商完整固件包**，
-  本仓库的备份只覆盖 u-boot/others/parameter tags/wlan/usercfg/dbus。
+- **电话口（POTS）没有驱动**。源码 DTS 明确写着 `POTS is not supported by the open-source driver stack`。
+- **网页版 U-Boot（bootweb）不支持 ZX279133**。
+- **initramfs 24 MB > kernel 槽 16 MB**，只能 TFTP 引导进内存，不能写进 kernel 分区。
+- **OpenClash 内核需自行下载**：`luci-app-openclash` 只带界面与脚本（约 3 MB），首次使用要在 OpenClash 设置里在线下载 Clash 内核，或手动放到 `/etc/openclash/core/`。
+- 原厂系统（kernel1/kernel2/framework/plugin_data）会被 UBI 覆盖，**回退原厂需要厂商完整固件包**。
 - 主题的 Lua 控制器里有个 `opkg status` 调用，而本系统用 apk 包管理，只影响主题里一处状态显示。
-- `mihomo` / `yq` 是预编译二进制（原因见 `docs/BUILD.md` 的 arm64 Go bootstrap 说明）。
 
 ## 备份与回退
 
@@ -101,7 +107,7 @@ LuCI → 系统 → 备份/固件升级 → 选 `…-v3-sysupgrade.bin` → **�
 ## 致谢
 
 - [fxfall/ZWRT](https://github.com/fxfall/ZWRT) — ZX279133 的 ImmortalWrt 适配
-- [zxl8888888888/an7581-an7583](https://github.com/zxl8888888888/an7581-an7583) — MYOS-NEW 主题（1.2.3-r11）
-- [nikkinikki-org/OpenWrt-nikki](https://github.com/nikkinikki-org/OpenWrt-nikki) — nikki
+- [zxl8888888888/an7581-Mos](https://github.com/zxl8888888888/an7581-Mos) — MYOS-NEW（Mos）无 Wi-Fi 主题
+- [vernesong/OpenClash](https://github.com/vernesong/OpenClash) — OpenClash
 - [Septrum101/zteOnu](https://github.com/Septrum101/zteOnu) — webFac 工厂模式工具
 - [qiudz/zte-f7015tv3-telnet-solidify](https://github.com/qiudz/zte-f7015tv3-telnet-solidify) — F7015TV3 webFac 协议分析
