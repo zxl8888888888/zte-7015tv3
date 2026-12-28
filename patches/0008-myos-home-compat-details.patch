@@ -1,0 +1,96 @@
+--- a/root/usr/lib/lua/luci/controller/myos_new.lua
++++ b/root/usr/lib/lua/luci/controller/myos_new.lua
+@@ -1,8 +1,9 @@
+ module("luci.controller.myos_new", package.seeall)
+ 
+ function index()
+-    local active = require("luci.model.uci").cursor():get("luci", "main", "mediaurlbase") == "/luci-static/myos-new"
+-    local page = entry({"admin", "myos"}, view("myos-new/home-mos"), active and _("首页") or nil, 1)
++    local active = require("luci.model.uci").cursor():get("luci", "main", "mediaurlbase")
++    local home = active == "/luci-static/myos-new" or active == "/luci-static/vantage"
++    local page = entry({"admin", "myos"}, view("myos-new/home-mos"), home and _("首页") or nil, 1)
+     page.dependent = false
+     entry({"admin", "myos", "data"}, call("snapshot")).leaf = true
+     entry({"admin", "myos", "fast"}, call("fast_snapshot")).leaf = true
+--- a/root/www/luci-static/resources/view/myos-new/home-mos.js
++++ b/root/www/luci-static/resources/view/myos-new/home-mos.js
+@@ -31,6 +31,7 @@
+  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+  const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',shapes[name]||shapes['▥']);svg.append(path);return svg;
+ };
++const homeAsset = name => '/luci-static/myos-new/' + name;
+ const alias = (d,name) => {
+  if(d.profile==='nbcpe688'&&/^port[123]$/.test(name))return 'lan'+(4-Number(name.slice(-1)));
+  if(d.profile==='c8688'&&name==='port5')return 'WAN';
+@@ -670,7 +671,7 @@
+  },
+  renderProduct:function(d){
+   this.replace('product',{board:d.board,profile:d.profile,product:d.product,uptime:Math.floor((d.system.uptime||0)/60)},()=>{
+-   const img=d.product?E('img',{class:'m-product-image',decoding:'async',width:128,height:110,src:L.media('products/'+d.product),alt:text(d.board.model)}):E('img',{class:'m-product-image m-product-apple',decoding:'async',width:128,height:112,src:L.media('brand.png')+'?v=20261221-r16i',alt:'Mos'});
++   const img=d.product?E('img',{class:'m-product-image',decoding:'async',width:128,height:110,src:homeAsset('products/'+d.product),alt:text(d.board.model)}):E('img',{class:'m-product-image m-product-apple',decoding:'async',width:128,height:112,src:homeAsset('brand.png')+'?v=20261221-r16i',alt:'Mos'});
+    img.addEventListener('error',()=>img.replaceWith(node('div','m-generic-device','▤')),{once:true});
+    return node('section','m-card m-product',[
+     img,node('div','m-product-copy',[
+@@ -1148,7 +1149,7 @@
+   const installTheme=E('button',{type:'button',class:'m-copy-button',hidden:'',click:async ()=>{
+    checkTheme.disabled=installTheme.disabled=true;
+    refreshTheme.hidden=true;
+-   themeUpdateStatus.textContent='正在下载并安装主题…';
++   themeUpdateStatus.textContent='正在下载并安装 Mos 主题…';
+    try{
+     const started=readResult(await request.post(L.url('admin','myos','theme_install'),
+      new URLSearchParams({token:L.env.token}).toString(),
+@@ -1172,7 +1173,7 @@
+      }
+      if(result.version!==started.latest)throw new Error('安装结束后，请重新检查主题版本');
+      installTheme.hidden=true;
+-     themeUpdateStatus.textContent='主题 '+result.version+' 安装成功';
++     themeUpdateStatus.textContent='Mos 主题 '+result.version+' 安装成功';
+      refreshTheme.hidden=false;
+      break;
+     }
+@@ -1188,19 +1189,19 @@
+    installTheme.hidden=true;
+    refreshTheme.hidden=true;
+    themeUpdateStatus.hidden=false;
+-   themeUpdateStatus.textContent='正在检查主题更新…';
++   themeUpdateStatus.textContent='正在检查 Mos 主题更新…';
+    try{
+     const result=readResult(await request.get(L.url('admin','myos','theme_update'),{cache:false,timeout:15000}));
+     themeUpdateStatus.textContent=result.available
+-     ? '发现主题新版本：'+result.latest+'（当前 '+result.current+'）'
+-     : '当前主题无需更新（'+result.current+'）';
++    ? '发现 Mos 主题新版本：'+result.latest+'（当前 '+result.current+'）'
++    : '当前 Mos 主题无需更新（'+result.current+'）';
+     installTheme.hidden=!result.available;
+    }catch(error){
+-    themeUpdateStatus.textContent=error.message||'主题更新检查失败';
++    themeUpdateStatus.textContent=error.message||'Mos 主题更新检查失败';
+    }finally{
+     checkTheme.disabled=false;
+    }
+-  }},'检查主题 IPK 更新');
++  }},'检查 Mos 主题更新');
+   this.parts.controls.append(card('布局与性能','ⓘ',node('div','m-layout-controls',[
+    node('p','m-cell-age','拖动手柄调整卡片顺序与所在栏。布局只保存到当前浏览器，不改路由配置。'),
+    node('div','m-action-buttons',[
+@@ -1360,7 +1361,7 @@
+    ['固件版本',d.board.release?.version,true],['系统型号',d.board.model],['运行时间',duration(d.system.uptime)],
+    ['内核',d.board.kernel],['架构',d.board.release?.target],['主机名',d.board.hostname],['设备 MAC',d.mac],
+    ['系统时间',d.system.localtime?new Date(d.system.localtime*1000).toISOString().slice(0,19).replace('T',' '):null,true],
+-   ['主题',d.theme_version?'Mos '+d.theme_version:'Mos',true]
++   ['Mos 主题',d.theme_version||'已安装',true]
+   ].map(row=>node('div',row[2]?'wide':'',[node('dt','',row[0]),node('dd','',text(row[1]))]))),link('系统设置','admin/system/system')));
+  }
+ });
+--- a/root/www/luci-static/myos-new/layout.js
++++ b/root/www/luci-static/myos-new/layout.js
+@@ -84,7 +84,7 @@
+     state.hidden=(Array.isArray(data.hidden)?data.hidden:[]).filter(n=>Object.hasOwn(parts,n)&&n!=='controls');
+    }}catch(_){}
+   }
+-  const available=()=>true;
++  const available=n=>n!=='wifi'||app.previous?.wireless_supported!==false;
+   function reconcile(d){
+    if(d?.profile&&d.profile!==model){model=d.profile;key='myos-liquid-layout-v4:'+model;load();apply();return;}
+    let visibilityChanged=false;
