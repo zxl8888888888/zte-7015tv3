@@ -36,6 +36,10 @@ install -m755 patches/uci-defaults/99-zte-onu-dhcp \
       target/linux/zte/base-files/etc/uci-defaults/
 install -m755 patches/uci-defaults/99-zz-myos-theme \
       target/linux/zte/base-files/etc/uci-defaults/
+#    c) 主题：无 Wi-Fi 型号不采集 wireless/iwinfo（模型名单 + /sys/class/ieee80211 兜底）
+(cd package/myos/luci-theme-myos-new && patch -p1 < ../../../patches/0002-myos-no-wireless.patch)
+#    d) 内置 ZTE SQM 应用特征库 oaf.db（887 应用 / 1466 域名，ZOAF v2）
+install -D -m644 oaf/oaf.db target/linux/zte/base-files/etc/sqm-npu/oaf.db
 
 # 5. 配置
 cp config/zwrt-f7015tv3-openclash-myos.config .config
@@ -53,7 +57,8 @@ make -j8
 
 ## 配置要点（v4）
 
-- `CONFIG_PACKAGE_luci-theme-myos-new=y`（r12 无 Wi-Fi 主题）
+- `CONFIG_PACKAGE_luci-theme-myos-new=y`（r12 无 Wi-Fi 主题 + no-wireless 补丁）
+- 镜像内置 `/etc/sqm-npu/oaf.db`（见 `oaf/README.md`；重新生成用 `tools/convert_oaf.py` + ZWRT 的 `compile-oaf-db.py`）
 - `CONFIG_PACKAGE_luci-app-openclash=y`（会自动拉起 `ruby`、`ruby-yaml`、`dnsmasq-full`、`bash`、`curl`、`unzip`、`kmod-npu-tun`(PROVIDES kmod-tun) 等）
 - **`# CONFIG_RUBY_ENABLE_YJIT is not set`**：ruby 默认开 YJIT 会把 `rust/host` 拉进来（241 MB 源码 + 几十分钟编译）；OpenClash 不需要 YJIT，关掉即可。
 - 已删除 nikki 相关包（`nikki` / `luci-app-nikki` / `mihomo-meta` / `yq-prebuilt`）。

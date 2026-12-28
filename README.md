@@ -14,18 +14,18 @@
 
 ## 固件下载
 
-在 [Releases](../../releases) 里下载 `zwrt-f7015tv3-openclash-myos-v4-sysupgrade.bin`（约 26 MB）。
+在 [Releases](../../releases) 里下载 `zwrt-f7015tv3-openclash-myos-v4.1-sysupgrade.bin`（约 26 MB）。
 
 | 文件 | 用途 |
 | :--- | :--- |
-| `zwrt-f7015tv3-openclash-myos-v4-sysupgrade.bin` | **正式固件**，LuCI 刷机用这个 |
-| `zwrt-f7015tv3-openclash-myos-v4-initramfs.itb` | 内存版，仅用于 TFTP 引导/救砖（24 MB，**超出 16 MB kernel 槽，不能写入 kernel 分区**） |
+| `zwrt-f7015tv3-openclash-myos-v4.1-sysupgrade.bin` | **正式固件**，LuCI 刷机用这个 |
+| `zwrt-f7015tv3-openclash-myos-v4.1-initramfs.itb` | 内存版，仅用于 TFTP 引导/救砖（24 MB，**超出 16 MB kernel 槽，不能写入 kernel 分区**） |
 
-校验（release v4.0）：
+校验（release v4.1）：
 
 ```
-sysupgrade.bin  6773f27b142a19bad63a63a436d13ca0ed60722057b46deb245e9bef9b6d8ab2  (26,644,748 bytes)
-initramfs.itb   002f2d1af835e0f26d40e56ac39cb56d1428fec77ac1d13cd22ed6c3c19c6d30  (24,246,948 bytes)
+sysupgrade.bin  7355ad41b4f1973aa23e88e99bb8217ce6444f39edc43ebe2856fa2e3b616aff  (26,665,228 bytes)
+initramfs.itb   9bc1374071e7143ab4104b1cabf55cfd805230117a397d265b8d19b9a16ea578  (24,259,668 bytes)
 ```
 
 ## 硬件与分区
@@ -44,7 +44,7 @@ initramfs.itb   002f2d1af835e0f26d40e56ac39cb56d1428fec77ac1d13cd22ed6c3c19c6d30
 
 ### A. 已经跑 ZWRT / OpenWrt（最简单）
 
-LuCI → 系统 → 备份/固件升级 → 选 `…-v4-sysupgrade.bin` → **不要勾「保留配置」** → 刷写。
+LuCI → 系统 → 备份/固件升级 → 选 `…-v4.1-sysupgrade.bin` → **不要勾「保留配置」** → 刷写。
 约 45–60 秒后重启，浏览器 `⌘⇧R` 强刷。
 
 ### B. 原厂固件、不想拆机
@@ -62,6 +62,11 @@ LuCI → 系统 → 备份/固件升级 → 选 `…-v4-sysupgrade.bin` → **�
 
 ## 版本记录
 
+- **v4.1**（2026-12-28）
+  - 主题 `model_has_wireless` 补丁：F7015TV3/F7005TV3/F7015UV3b 等无 Wi-Fi 型号不再采集
+    `network.wireless` / `iwinfo`，并加 `/sys/class/ieee80211` 兜底，消除「部分采集源暂不可用」无线错误
+  - 内置 **oaf.db**（ZOAF v2，来自 [m-os-behavior-management](https://github.com/zxl8888888888/m-os-behavior-management)：
+    **887 应用 / 1466 域名**），放到 `/etc/sqm-npu/oaf.db`，ZTE 智能 SQM 开箱即用应用识别
 - **v4.0**（2026-12-28）
   - 上游 ZWRT 同步到 `770b9f0c`
   - 主题换成 [an7581-Mos](https://github.com/zxl8888888888/an7581-Mos) 的 **r12 无 Wi-Fi 版**
@@ -79,6 +84,8 @@ LuCI → 系统 → 备份/固件升级 → 选 `…-v4-sysupgrade.bin` → **�
 | u-boot 分区改为可写（否则内存版里改不了 U-Boot env） | `patches/0001-f7015tv3-u-boot-writable.patch` |
 | 首次启动自动开启 LAN DHCPv4 | `patches/uci-defaults/99-zte-onu-dhcp` |
 | 首次启动默认选 MYOS-NEW 主题（脚本排序必须在 `99-zx279133-theme` 之后） | `patches/uci-defaults/99-zz-myos-theme` |
+| 主题 `model_has_wireless`：无 Wi-Fi 型号跳过 wireless/iwinfo | `patches/0002-myos-no-wireless.patch` |
+| ZTE SQM 应用特征库 `oaf.db`（887 应用 / 1466 域名，ZOAF v2） | `oaf/oaf.db`（源 `oaf/signatures.src`，转换 `tools/convert_oaf.py`） |
 | 加入 `luci-theme-myos-new`（r12 无 Wi-Fi 版，来自 an7581-Mos） | 见 `docs/BUILD.md` |
 | 加入 `luci-app-openclash`（0.48.002，来自 vernesong/OpenClash） | 见 `docs/BUILD.md` |
 | 关闭 `RUBY_ENABLE_YJIT` | `config/zwrt-f7015tv3-openclash-myos.config` |
