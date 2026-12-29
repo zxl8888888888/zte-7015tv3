@@ -10,7 +10,7 @@
 - **Vantage 主题 + Dashboard**（[anothaDev/luci-theme-vantage](https://github.com/anothaDev/luci-theme-vantage) **1.5.1**）：`luci-theme-vantage` + `luci-app-vantage` + 中文语言包；主题列表保留 `Mos` 与 `Vantage`，默认主题仍是 MYOS
 - **手动城市天气**：左下角天气不再用 IP 自动定位；点击“选择城市”搜索并选择（Open-Meteo Geocoding），城市保存到 `luci.main.weather_*`，升级保留
 - **主题列表/选择修复（v4.3，v4.4 完善）**：删除重复的 `MYOS_NEW`，只保留一个 `Mos`；升级时通过保存/恢复脚本保留管理员当前主题，不会被 Design/Bootstrap 默认脚本改回；v4.4 修复 marker 相同时脚本提前退出、主题再次被改回 Design 的问题
-- **Vantage 下的 MYOS 首页适配（v4.4）**：在 Vantage 点击“首页”时按 MYOS 的完整布局渲染，继续使用 Vantage 的侧栏/顶栏；同时修复标题、Mos 品牌图 404、深色外观跟随，以及无 Wi-Fi 机型隐藏无线卡片
+- **Vantage 下的 MYOS 首页适配（v4.4，v4.5 完善）**：在 Vantage 点击“首页”时按 MYOS 的完整布局渲染，继续使用 Vantage 的侧栏/顶栏；同时修复标题、Mos 品牌图 404、深色外观跟随，以及无 Wi-Fi 机型隐藏无线卡片。v4.5 把 MYOS 样式限定在首页内容区，不再让按钮/输入框规则污染 Vantage 侧栏和顶栏
 - **[OpenClash](https://github.com/vernesong/OpenClash) 0.48.002**（替代了之前的 nikki）
 - **UPnP IGD + PCP/NAT-PMP**：`miniupnpd-nftables` 2.3.9 + `luci-app-upnp`，首次启动自动启用；LuCI 中文界面
 - **升级保护（v4.2）**：拒绝把原始 FIT/initramfs 镜像当 `sysupgrade` 包，避免误刷 `initramfs.itb` 导致 UBI `rootfs` 卷丢失
@@ -20,18 +20,18 @@
 
 ## 固件下载
 
-在 [Releases](../../releases) 里下载 `zwrt-f7015tv3-openclash-myos-v4.4-sysupgrade.bin`（约 27 MB）。
+在 [Releases](../../releases) 里下载 `zwrt-f7015tv3-openclash-myos-v4.5-sysupgrade.bin`（约 27 MB）。
 
 | 文件 | 用途 |
 | :--- | :--- |
-| `zwrt-f7015tv3-openclash-myos-v4.4-sysupgrade.bin` | **正式固件**，LuCI / 系统升级用这个 |
-| `zwrt-f7015tv3-openclash-myos-v4.4-initramfs.itb` | 内存版，仅用于 TFTP 引导/救砖（24 MB，**超出 16 MB kernel 槽，不能写入 kernel 分区**） |
+| `zwrt-f7015tv3-openclash-myos-v4.5-sysupgrade.bin` | **正式固件**，LuCI / 系统升级用这个 |
+| `zwrt-f7015tv3-openclash-myos-v4.5-initramfs.itb` | 内存版，仅用于 TFTP 引导/救砖（24 MB，**超出 16 MB kernel 槽，不能写入 kernel 分区**） |
 
-校验（release v4.4）：
+校验（release v4.5）：
 
 ```
-sysupgrade.bin  8c9303a8d36b788d7724b71542895ae7c5a7367f54799af4902b528cbb3aca10  (27,197,708 bytes)
-initramfs.itb   c0c2c5cdd2e1c16395c31be2a1e862a2e8eb5c2bae55f84abdd560a09b7cdd65  (24,724,172 bytes)
+sysupgrade.bin  d1b875de42792da5784edb9fe8410d0f7dfe677256c1a0055653d9b67a6bca0f  (27,197,708 bytes)
+initramfs.itb   18e06a17e56facf7dbf680c126a2ef1ba15f9f9811c99dd3c1af8c4ba2214853  (24,727,544 bytes)
 ```
 
 > ⚠️ **`initramfs.itb` 绝不能通过 LuCI / `sysupgrade` 刷写**。它只能通过 TFTP/U-Boot 引导到内存。
@@ -55,10 +55,10 @@ initramfs.itb   c0c2c5cdd2e1c16395c31be2a1e862a2e8eb5c2bae55f84abdd560a09b7cdd65
 
 ### A. 已经跑 ZWRT / OpenWrt（最简单）
 
-LuCI → 系统 → 备份/固件升级 → 选 `…-v4.4-sysupgrade.bin` → **建议保留配置** → 刷写。
+LuCI → 系统 → 备份/固件升级 → 选 `…-v4.5-sysupgrade.bin` → **建议保留配置** → 刷写。
 通常 1–2 分钟后重启（备份配置较慢时请多等一会儿），浏览器 `⌘⇧R` 强刷。
 
-> v4.4 会保留 WAN/PPPoE、root 密码和当前主题；主题迁移脚本会清理重复项并恢复你原来选择的主题。只有想彻底重置时才取消“保留配置”。
+> v4.5 会保留 WAN/PPPoE、root 密码和当前主题；主题迁移脚本会清理重复项并恢复你原来选择的主题。只有想彻底重置时才取消“保留配置”。
 
 ### B. 原厂固件、不想拆机
 
@@ -75,6 +75,11 @@ LuCI → 系统 → 备份/固件升级 → 选 `…-v4.4-sysupgrade.bin` → **
 
 ## 版本记录
 
+- **v4.5**（2026-12-29）
+  - 修复 Vantage 下首页侧栏/顶栏被 MYOS 样式污染：MYOS 的全局 `button`、`a`、表单和标题样式只作用于 `.myos-new` 内容范围，Vantage 外壳恢复自身样式
+  - `myos-new` 标识从 `<body>` 移到首页 `<main id="maincontent">`；MYOS 主题仍以 `<body class="myos-new">` 为根，行为不变
+  - 首页端口详情、卡片选择器和拖拽提示挂载到内容区，继续使用 MYOS 的弹窗和控件样式
+  - 更新 MYOS/Vantage 的样式与 `layout.js` 缓存版本；保留 v4.4 的首页适配、主题保留、手动天气、OpenClash、UPnP 与升级保护
 - **v4.4**（2026-12-29）
   - Vantage 下“首页”适配：`/admin/myos` 在 Vantage 外壳中条件加载 MYOS 的 CSS 与 `layout.js`，解决图标巨型化、页面高达约 29000 像素的问题；标题恢复为“首页”，品牌图改用 MYOS 资源（修复 404），深浅外观跟随 Vantage，无 Wi-Fi 机型隐藏无线卡片
   - 修复主题选择迁移：`99-zz-myos-theme` 不再因 marker 相同而提前退出，保留配置升级在每次新 rootfs 都恢复原主题；只恢复 `Mos`/`Vantage`，防回退到 `design`
@@ -116,8 +121,9 @@ LuCI → 系统 → 备份/固件升级 → 选 `…-v4.4-sysupgrade.bin` → **
 | 手动天气城市（移除 IP 自动定位） | `patches/0004-myos-weather-manual-city.patch` |
 | 主题列表只保留 Mos + Vantage；升级时始终恢复管理员当前主题（v4.4 修复 marker 提前退出） | `patches/0005-myos-theme-list-vantage.patch`、`patches/uci-defaults/20-zz-myos-theme-save`、`patches/uci-defaults/99-zz-myos-theme` |
 | Vantage 主题注册但不强制切换默认主题 | `patches/0006-vantage-register-without-default.patch` |
-| Vantage 下的 MYOS 首页兼容（CSS、布局脚本、外观跟随） | `patches/0007-vantage-myoshome-compat.patch` |
+| Vantage 下的 MYOS 首页兼容（CSS、布局脚本、外观跟随；`myos-new` 作用域放在 `main`） | `patches/0007-vantage-myoshome-compat.patch` |
 | MYOS 首页细节：标题/品牌资源、非 Wi-Fi 隐藏无线卡片、主题文案 | `patches/0008-myos-home-compat-details.patch` |
+| MYOS 样式隔离到内容区、弹窗挂载到内容区、缓存版本更新 | `patches/0009-myos-content-scope.patch` |
 | 首次启动启用 UPnP IGD + PCP/NAT-PMP | `patches/uci-defaults/99-zz-upnp-pcp` |
 | ZTE SQM 应用特征库 `oaf.db`（887 应用 / 1466 域名，ZOAF v2） | `oaf/oaf.db`（源 `oaf/signatures.src`，转换 `tools/convert_oaf.py`） |
 | 加入 `luci-theme-myos-new`（r12 无 Wi-Fi 版，来自 an7581-Mos） | 见 `docs/BUILD.md` |
@@ -133,7 +139,7 @@ LuCI → 系统 → 备份/固件升级 → 选 `…-v4.4-sysupgrade.bin` → **
 - **网页版 U-Boot（bootweb）不支持 ZX279133**。
 - **initramfs 24 MB > kernel 槽 16 MB**，只能 TFTP 引导进内存，不能写进 kernel 分区。
 - **UPnP IGD / PCP/NAT-PMP 需要先配置 WAN 接口**；`miniupnpd` 会从 ubus 自动发现 WAN，也可在 LuCI 的 UPnP 页面手动指定外部接口。
-- **Vantage Dashboard 会占用 `/admin/dashboard`**（默认主题仍是 MYOS，`/admin/myos` 仍是 MYOS 首页，并在 Vantage 下用 Vantage 外壳渲染）；无 Wi-Fi 设备上 `luci.vantage wireless` 返回空对象，面板按 wired-only 显示。
+- **Vantage Dashboard 会占用 `/admin/dashboard`**（默认主题仍是 MYOS，`/admin/myos` 仍是 MYOS 首页，并在 Vantage 下用 Vantage 外壳渲染；v4.5 起 MYOS 样式只作用于首页内容区）；无 Wi-Fi 设备上 `luci.vantage wireless` 返回空对象，面板按 wired-only 显示。
 - **天气城市需要手动选择**，且路由器需能访问 Open-Meteo；左下角未选择城市时会显示“选择城市”。城市设置保存在 `luci.main.weather_*`。
 - **光功率读数偏低时先查物理光纤链路**：[docs/OPTICAL.md](docs/OPTICAL.md) 记录了本机 RX -26.38 dBm、原厂补偿关闭的排查证据；`pon.main.ddm_*_offset` 只改变显示，不改善接收光功率。
 - **OpenClash 内核需自行下载**：`luci-app-openclash` 只带界面与脚本（约 3 MB），首次使用要在 OpenClash 设置里在线下载 Clash 内核，或手动放到 `/etc/openclash/core/`。

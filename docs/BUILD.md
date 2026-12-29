@@ -52,12 +52,15 @@ install -m755 patches/uci-defaults/99-zz-myos-theme \
 #    c3) v4.3：Vantage 只注册主题，不把默认主题改成 Vantage
 (cd package/vantage/luci-theme-vantage && \
  patch -p1 < ../../../patches/0006-vantage-register-without-default.patch)
-#    c4) v4.4：Vantage 外壳下的 MYOS 首页适配
+#    c4) v4.4/v4.5：Vantage 外壳下的 MYOS 首页适配
 (cd package/vantage/luci-theme-vantage && \
  patch -p1 < ../../../patches/0007-vantage-myoshome-compat.patch)
 #    c5) v4.4：MYOS 首页标题、品牌图、无 Wi-Fi 卡片与主题文案
 (cd package/myos/luci-theme-myos-new && \
  patch -p1 < ../../../patches/0008-myos-home-compat-details.patch)
+#    c6) v4.5：把 MYOS 样式限制在内容区，弹窗移入内容区并更新缓存版本
+(cd package/myos/luci-theme-myos-new && \
+ patch -p1 < ../../../patches/0009-myos-content-scope.patch)
 #    d) 内置 ZTE SQM 应用特征库 oaf.db（887 应用 / 1466 域名，ZOAF v2）
 install -D -m644 oaf/oaf.db target/linux/zte/base-files/etc/sqm-npu/oaf.db
 #    e) 拒绝把原始 FIT/initramfs 当作 sysupgrade 包（v4.2 防误刷）
@@ -80,7 +83,7 @@ make -j8
 `zwrt-zte-zx279133-zte_f7015tv3-initramfs.itb` 与
 `zwrt-zte-zx279133-zte_f7015tv3-squashfs-sysupgrade.bin`。
 
-## 配置要点（v4.4）
+## 配置要点（v4.5）
 
 - `CONFIG_PACKAGE_luci-theme-myos-new=y`（r12 无 Wi-Fi 主题 + no-wireless 补丁）
 - `CONFIG_PACKAGE_luci-theme-vantage=y`、`CONFIG_PACKAGE_luci-app-vantage=y`（Vantage 1.5.1，主题 + Dashboard）
@@ -88,8 +91,9 @@ make -j8
 - Vantage 的依赖会拉入 `rpcd-mod-iwinfo`、`rpcd-mod-ucode`、`ucode-mod-uci`、`ucode-mod-ubus`、`ucode-mod-fs`、`ucode-mod-rtnl`、`ucode-mod-nl80211`；完整 `.config` 已包含后两项，`make defconfig` 不要把它们裁掉
 - `patches/0005` + `20-zz-myos-theme-save` / `99-zz-myos-theme`：主题列表只保留 `Mos` 和 `Vantage`；升级时先保存 `luci.main.mediaurlbase`，再在主题包默认脚本之后恢复管理员当前主题。默认仍是 MYOS。v4.4 起 `99-zz` 不再因 marker 相同而提前退出，每次新 rootfs 都会恢复；只接受 `Mos`/`Vantage` 两个目标，避免恢复成 `design`
 - `patches/0006`：上游 `30_luci-theme-vantage` 在新装时会自行把默认主题改成 Vantage，本固件改为只注册 `Vantage`，不修改 `mediaurlbase`
-- `patches/0007`：Vantage 模板只在 `myos-new/home-mos` 视图上附加 `myos-new` body class、MYOS 样式和 `layout.js`，让 Vantage 的“首页”菜单继续显示 MYOS 首页；外观模式由 Vantage 的 `data-darkmode` 同步到 MYOS 的 `data-appearance`
+- `patches/0007`：Vantage 模板只在 `myos-new/home-mos` 视图上加载 MYOS 样式和 `layout.js`，并给 `<main id="maincontent">` 加 `myos-new`；Vantage 的 `<body>` 保持自身类名。外观模式由 Vantage 的 `data-darkmode` 同步到 MYOS 的 `data-appearance`
 - `patches/0008`：首页标题在 MYOS/Vantage 下都注册为“首页”；品牌图固定从 `/luci-static/myos-new/` 读取；F7015TV3 等 `wireless_supported=false` 的机型隐藏无线卡片；设备信息里明确写“Mos 主题”
+- `patches/0009`：MYOS 的全局/组件样式统一收进 `.myos-new` 作用域，`myos-new` 在 MYOS 主题下是 `<body>`、在 Vantage 下是 `<main>`；首页弹窗和拖拽提示挂载到 `.vt-main`，避免受 Vantage 外壳影响；同时更新样式与 `layout.js` 的缓存版本
 - 天气城市由用户在左下角天气卡片搜索选择（Open-Meteo Geocoding），坐标保存在 `luci.main.weather_city/region/country/lat/lon`；无自动定位，所以未选择城市时显示“选择城市”
 - Vantage Dashboard 占用 `/admin/dashboard`（菜单覆盖），MYOS 首页仍是 `/admin/myos`，且 v4.4 起在 Vantage 侧栏“首页”中以 Vantage 外壳渲染；无 Wi-Fi 的 F7015TV3 上 `luci.vantage wireless` 返回空对象，面板走 wired-only 降级
 - 光功率偏移 (`pon.main.ddm_rx_offset` / `ddm_tx_offset`) 不改链路，只改读数；本机 OEM 补偿关闭的情况见 `docs/OPTICAL.md`
@@ -120,8 +124,9 @@ make -j8
 | 保留配置升级后默认主题被改回 `design` | 新 rootfs 上没有 `Design` 条目时，`30_luci-theme-design` 会把 `mediaurlbase` 写成 `/luci-static/design`；`30_luci-theme-bootstrap` 也可能重置。v4.3 的旧 `99-zz` 在 marker 仍为 `myos-v3` 时提前退出 | v4.4 的 `99-zz-myos-theme` **不再按 marker 跳过**：先由 `20-zz-myos-theme-save` 在 30_* 前保存，再在 98/99 后恢复；只允许 `/luci-static/myos-new` 或 `/luci-static/vantage` |
 | 安装 Vantage 后默认主题被切到 Vantage | 上游 `30_luci-theme-vantage` 在新装且条目不存在时设置 `luci.main.mediaurlbase=/luci-static/vantage` | 使用 `0006` 补丁后的注册脚本；只 `set luci.themes.Vantage`，不写 `mediaurlbase` |
 | 天气显示 Taipei 等错误城市 | 旧实现由服务端用 IP 库（`ipwho.is` / `ipapi.co`）定位，PPPoE 出口位置不可靠 | v4.3 `0004` 已移除 `weather_locate`；用户在天气卡片搜索/选择城市，写入 UCI；检查 `uci show luci.main | grep weather` |
-| Vantage 下点“首页”出现巨型图标、页面被撑到数万像素高 | `/admin/myos` 是 MYOS 自带布局的 view，Vantage 不加载 MYOS 的 CSS/`layout.js`，SVG 失去尺寸约束 | 用 `0007` 仅在 `myos-new/home-mos` 上条件加载 MYOS 样式和 `layout.js`，并加 `myos-new` body class；验证页面高度恢复到约 2500 像素 |
+| Vantage 下点“首页”出现巨型图标、页面被撑到数万像素高 | `/admin/myos` 是 MYOS 自带布局的 view，Vantage 不加载 MYOS 的 CSS/`layout.js`，SVG 失去尺寸约束 | 用 `0007` 仅在 `myos-new/home-mos` 上条件加载 MYOS 样式和 `layout.js`；用 `0009` 把 `myos-new` 作用域放到 `<main>` 并隔离全局样式 |
 | Vantage 首页的 Mos 品牌图 404 | 首页用 `L.media('brand.png')`，在 Vantage 下指向 `/luci-static/vantage/brand.png` | `0008` 改为固定读取 `/luci-static/myos-new/` 下的图片；`product` 图同理 |
+| Vantage 首页左侧“状态/系统/服务/网络”等按钮出现 MYOS 圆角边框、底色，顶栏搜索/按钮样式也被改写 | MYOS 的 `button`、`input`、`a` 等全局规则随样式一起加载，直接命中了 Vantage 外壳 | `0009` 为这些规则加 `.myos-new` 前缀，并把该 class 从 `<body>` 移到首页 `<main>`；`.myos-new` 在 MYOS 主题下仍在 `<body>`。弹窗/拖拽提示挂到 `.vt-main`，图片/样式缓存版本同步更新 |
 
 ## 备注
 
