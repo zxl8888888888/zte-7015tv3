@@ -61,6 +61,15 @@ install -m755 patches/uci-defaults/99-zz-myos-theme \
 #    c6) v4.5：把 MYOS 样式限制在内容区，弹窗移入内容区并更新缓存版本
 (cd package/myos/luci-theme-myos-new && \
  patch -p1 < ../../../patches/0009-myos-content-scope.patch)
+#    c7) v4.6：修复 Mos 登录页的 .m-auth 作用域与缓存版本
+(cd package/myos/luci-theme-myos-new && \
+ patch -p1 < ../../../patches/0010-myos-login-auth-scope.patch)
+#    c8) v4.6：Mos 侧栏不显示 Vantage 专属 Dashboard 入口
+(cd package/myos/luci-theme-myos-new && \
+ patch -p1 < ../../../patches/0011-myos-hide-vantage-dashboard-menu.patch)
+#    c9) v4.6：Mos 主题下 /admin 与 /admin/dashboard 回到首页
+(cd package/myos/luci-theme-myos-new && \
+ patch -p1 < ../../../patches/0012-myos-dashboard-route.patch)
 #    d) 内置 ZTE SQM 应用特征库 oaf.db（887 应用 / 1466 域名，ZOAF v2）
 install -D -m644 oaf/oaf.db target/linux/zte/base-files/etc/sqm-npu/oaf.db
 #    e) 拒绝把原始 FIT/initramfs 当作 sysupgrade 包（v4.2 防误刷）
@@ -83,7 +92,7 @@ make -j8
 `zwrt-zte-zx279133-zte_f7015tv3-initramfs.itb` 与
 `zwrt-zte-zx279133-zte_f7015tv3-squashfs-sysupgrade.bin`。
 
-## 配置要点（v4.5）
+## 配置要点（v4.6）
 
 - `CONFIG_PACKAGE_luci-theme-myos-new=y`（r12 无 Wi-Fi 主题 + no-wireless 补丁）
 - `CONFIG_PACKAGE_luci-theme-vantage=y`、`CONFIG_PACKAGE_luci-app-vantage=y`（Vantage 1.5.1，主题 + Dashboard）
@@ -94,6 +103,9 @@ make -j8
 - `patches/0007`：Vantage 模板只在 `myos-new/home-mos` 视图上加载 MYOS 样式和 `layout.js`，并给 `<main id="maincontent">` 加 `myos-new`；Vantage 的 `<body>` 保持自身类名。外观模式由 Vantage 的 `data-darkmode` 同步到 MYOS 的 `data-appearance`
 - `patches/0008`：首页标题在 MYOS/Vantage 下都注册为“首页”；品牌图固定从 `/luci-static/myos-new/` 读取；F7015TV3 等 `wireless_supported=false` 的机型隐藏无线卡片；设备信息里明确写“Mos 主题”
 - `patches/0009`：MYOS 的全局/组件样式统一收进 `.myos-new` 作用域，`myos-new` 在 MYOS 主题下是 `<body>`、在 Vantage 下是 `<main>`；首页弹窗和拖拽提示挂载到 `.vt-main`，避免受 Vantage 外壳影响；同时更新样式与 `layout.js` 的缓存版本
+- `patches/0010`：`.m-auth` 是登录页 `<body>` 自己的类，必须写成 `.myos-new.m-auth`（不能是后代 `.myos-new .m-auth`）；同时更新 MYOS 的 `style.css` 查询版本
+- `patches/0011`：MYOS 的侧栏脚本 `app-shell.js` 把 `admin/dashboard` 加入 `suppressed`；Vantage 主题使用自己的菜单脚本，因此 Vantage 下 Dashboard 仍保留
+- `patches/0012`：已登录时，MYOS 的 `header.ut` 在路径为 `/admin` 或 `/admin/dashboard` 时立即 `location.replace('/admin/myos')`，登录后的默认落地页也回到 Mos 首页；未登录的登录页（`blank_page`）不执行该脚本
 - 天气城市由用户在左下角天气卡片搜索选择（Open-Meteo Geocoding），坐标保存在 `luci.main.weather_city/region/country/lat/lon`；无自动定位，所以未选择城市时显示“选择城市”
 - Vantage Dashboard 占用 `/admin/dashboard`（菜单覆盖），MYOS 首页仍是 `/admin/myos`，且 v4.4 起在 Vantage 侧栏“首页”中以 Vantage 外壳渲染；无 Wi-Fi 的 F7015TV3 上 `luci.vantage wireless` 返回空对象，面板走 wired-only 降级
 - 光功率偏移 (`pon.main.ddm_rx_offset` / `ddm_tx_offset`) 不改链路，只改读数；本机 OEM 补偿关闭的情况见 `docs/OPTICAL.md`
@@ -127,6 +139,9 @@ make -j8
 | Vantage 下点“首页”出现巨型图标、页面被撑到数万像素高 | `/admin/myos` 是 MYOS 自带布局的 view，Vantage 不加载 MYOS 的 CSS/`layout.js`，SVG 失去尺寸约束 | 用 `0007` 仅在 `myos-new/home-mos` 上条件加载 MYOS 样式和 `layout.js`；用 `0009` 把 `myos-new` 作用域放到 `<main>` 并隔离全局样式 |
 | Vantage 首页的 Mos 品牌图 404 | 首页用 `L.media('brand.png')`，在 Vantage 下指向 `/luci-static/vantage/brand.png` | `0008` 改为固定读取 `/luci-static/myos-new/` 下的图片；`product` 图同理 |
 | Vantage 首页左侧“状态/系统/服务/网络”等按钮出现 MYOS 圆角边框、底色，顶栏搜索/按钮样式也被改写 | MYOS 的 `button`、`input`、`a` 等全局规则随样式一起加载，直接命中了 Vantage 外壳 | `0009` 为这些规则加 `.myos-new` 前缀，并把该 class 从 `<body>` 移到首页 `<main>`；`.myos-new` 在 MYOS 主题下仍在 `<body>`。弹窗/拖拽提示挂到 `.vt-main`，图片/样式缓存版本同步更新 |
+| Mos 登录页卡片卡在左上角、页面大面积空白 | `.m-auth` 是 `<body>` 自身的状态类；v4.5 的作用域改写把它变成了后代选择器 `.myos-new .m-auth`，登录网格布局没有命中 | `0010` 改为 `.myos-new.m-auth`；登录页的 `min-height`、grid 居中和 padding 恢复，同时更新 MYOS 的 `style.css` 查询版本 |
+| Mos 主题按 Vantage 的“Dashboard”会跳到“概览” | Vantage 应用注册了全局的 `admin/dashboard` 菜单；Vantage 的 overview 视图检测到当前不是 Vantage 主题时，会按上游设计退回 LuCI 的 Dashboard/Status→Overview | `0011` 在 MYOS 的菜单脚本里隐藏该入口；`0012` 让 Mos 下访问 `/admin`、`/admin/dashboard` 直接回到 `/admin/myos`。Vantage 主题下菜单和 Dashboard 保持不变 |
+| 用菜单 `depends.uci` 按 `mediaurlbase` 隐藏 Vantage Dashboard 后，切换主题时菜单不更新 | `/tmp/luci-indexcache.*` 只按菜单文件集合做缓存键，节点 `satisfied` 结果会被缓存，切换主题后可能仍沿用旧结果 | 不要用 UCI 主题值做菜单依赖；在 MYOS 的 `app-shell.js` 前端过滤，并用 MYOS 模板的路径跳转兜底（`0011` + `0012`） |
 
 ## 备注
 

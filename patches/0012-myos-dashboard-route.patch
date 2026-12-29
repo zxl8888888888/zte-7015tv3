@@ -1,0 +1,20 @@
+--- a/root/usr/share/ucode/luci/template/themes/myos-new/header.ut
++++ b/root/usr/share/ucode/luci/template/themes/myos-new/header.ut
+@@ -28,6 +28,17 @@
+ {% if (css): %}<style>{{ css }}</style>{% endif %}
+ <script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}"></script>
+ <script src="{{ resource }}/cbi.js"></script>
++{% if (!blank_page): %}
++<script>
++(function () {
++ var path = location.pathname.replace(/\/+$/, '');
++ var home = '{{ dispatcher.build_url('admin/myos') }}'.replace(/\/+$/, '');
++ var base = home.replace(/\/admin\/myos$/, '');
++ if (path === base || path === base + '/admin' || path === base + '/admin/dashboard')
++  location.replace(home);
++})();
++</script>
++{% endif %}
+ </head>
+ <body class="myos-new{% if (blank_page): %} m-auth{% endif %}" data-home="{{ dispatcher.build_url('admin/myos') }}" data-device-model="{{ entityencode(board.model ?? '', true) }}" data-device-board="{{ entityencode(board.board_name ?? '', true) }}">
+ {% if (!blank_page): %}

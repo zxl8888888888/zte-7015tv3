@@ -114,7 +114,7 @@ ZX279133 的移植只有 F7615MV30 一版；F7005MV3 那套按自己的分区表
 
 ### 恢复步骤
 
-1. TTL 进 U-Boot，TFTP 引导 RAM initramfs（15.5 MB 的 `i2.itb`，或当前 v4.5 的 `initramfs.itb`）：
+1. TTL 进 U-Boot，TFTP 引导 RAM initramfs（15.5 MB 的 `i2.itb`，或当前 v4.6 的 `initramfs.itb`）：
 
    ```
    tftpboot 0x88000000 i2.itb
@@ -134,10 +134,10 @@ ZX279133 的移植只有 F7615MV30 一版；F7005MV3 那套按自己的分区表
 3. 重建 UBI，并刷**正式** sysupgrade 包：
 
    ```
-   # 先把 …-v4.5-sysupgrade.bin 放到 /tmp；不要放 initramfs.itb
+   # 先把 …-v4.6-sysupgrade.bin 放到 /tmp；不要放 initramfs.itb
    ubidetach -m 4 2>/dev/null
    ubiformat /dev/mtd4 -y
-   sysupgrade -n /tmp/zwrt-f7015tv3-openclash-myos-v4.5-sysupgrade.bin
+   sysupgrade -n /tmp/zwrt-f7015tv3-openclash-myos-v4.6-sysupgrade.bin
    ```
 
    不需要手动建 UBI 卷；`sysupgrade` 会把 kernel 写入 mtd3，并创建 `rootfs` + `rootfs_data`。
@@ -154,4 +154,4 @@ ZX279133 的移植只有 F7615MV30 一版；F7005MV3 那套按自己的分区表
 ### 以后怎么刷
 
 - 正式固件只用 `…-sysupgrade.bin`；`…-initramfs.itb` 只用于 TFTP/U-Boot 引导到内存，**绝不能**用 LuCI / `sysupgrade` 刷写。
-- v4.2 起固件会在升级校验阶段拒绝 raw FIT；v4.1 及更早版本没有这层保护，建议先升级到最新版本（当前 v4.5）。
+- v4.2 起固件会在升级校验阶段拒绝 raw FIT；v4.1 及更早版本没有这层保护，建议先升级到最新版本（当前 v4.6）。
