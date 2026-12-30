@@ -79,6 +79,9 @@ install -m755 patches/uci-defaults/99-zz-myos-theme \
 #    c12) v4.8：Mos 卡片内打开下拉时抬升卡片层级，避免被后面的卡片遮挡
 (cd package/myos/luci-theme-myos-new && \
  patch -p1 < ../../../patches/0015-myos-dropdown-layer.patch)
+#    c13) v4.9：天气城市改为本地行政区数据手动搜索到省/市/区县，弹窗居中
+(cd package/myos/luci-theme-myos-new && \
+ patch -p1 < ../../../patches/0016-myos-weather-district.patch)
 #    d) 内置 ZTE SQM 应用特征库 oaf.db（887 应用 / 1466 域名，ZOAF v2）
 install -D -m644 oaf/oaf.db target/linux/zte/base-files/etc/sqm-npu/oaf.db
 #    e) 拒绝把原始 FIT/initramfs 当作 sysupgrade 包（v4.2 防误刷）
@@ -89,6 +92,11 @@ install -m755 patches/uci-defaults/99-zz-upnp-pcp \
 #    g) v4.7：旧设备保留配置升级时迁移到 NPU 硬件 flow offload
 install -m755 patches/uci-defaults/99-zz-zte-flow-offload \
       target/linux/zte/base-files/etc/uci-defaults/
+#    h) v4.9：内置中国省/市/区县行政区数据（天气搜索精确到区县，MIT）
+install -D -m644 weather/china_admin_divisions.json \
+      target/linux/zte/base-files/etc/myos-weather/china_admin_divisions.json
+install -D -m644 weather/LICENSE \
+      target/linux/zte/base-files/etc/myos-weather/LICENSE
 
 # 5. 配置
 cp config/zwrt-f7015tv3-openclash-myos.config .config
@@ -104,7 +112,7 @@ make -j8
 `zwrt-zte-zx279133-zte_f7015tv3-initramfs.itb` 与
 `zwrt-zte-zx279133-zte_f7015tv3-squashfs-sysupgrade.bin`。
 
-## 配置要点（v4.8）
+## 配置要点（v4.9）
 
 - `CONFIG_PACKAGE_luci-theme-myos-new=y`（r12 无 Wi-Fi 主题 + no-wireless 补丁）
 - `CONFIG_PACKAGE_luci-theme-vantage=y`、`CONFIG_PACKAGE_luci-app-vantage=y`（Vantage 1.5.1，主题 + Dashboard）
@@ -121,6 +129,8 @@ make -j8
 - `patches/0013`：ZTE ZX279133 没有 TurboACC/MediaTek HNAT 的 ubus 接口。MYOS 首页的加速卡片在原有接口都没有结果时，读取 `firewall.@defaults[0]` 的 `flow_offloading`/`flow_offloading_hw` 与 `/proc/net/nf_flowtable_summary`，显示 NPU 已启用、待机、未接管或 NPU 未启用
 - `patches/0014`：LuCI `ui.js` 的 `cbi-dropdown` 原本只用滚动容器的完整高度判断空间；页面本身比视口长时，靠近窗口底部的菜单会按页面剩余空间继续向下展开，结果超出可视区域。现在把可用空间限制为滚动容器与可视窗口的交集，下方不够时向上展开，最大高度也只取可见区域
 - `patches/0015`：Mos 的 `.cbi-section` 卡片使用 `backdrop-filter` 毛玻璃，本身会创建 stacking context；下拉菜单即使 `z-index` 很高，也会被限制在卡片内部，被后面的毛玻璃卡片盖住。新增 `.cbi-section:has(.cbi-dropdown[open]){position:relative;z-index:50}`，只在下拉打开时抬升当前卡片，层级高于后续卡片但低于工具栏（60）和侧栏（100）；同时把 `refine.css` 缓存版本改为 `20261230-dropdown-layer`
+- `patches/0016`：天气城市搜索不再调用 Open-Meteo Geocoding，也不再使用 IP 自动定位；`/admin/myos/weather_search` 直接读取内置中国行政区数据，按省/市/区县路径匹配并返回 `label`（如 `广东省 · 珠海市 · 香洲区`），最多返回 40 条并带 `total`。`save_weather_city` 要求 `province/city/district` 三段完整并保存 `weather_district`、`weather_adcode`；旧的市级/自动定位记录因为没有 `weather_district` 会被忽略，左下角会提示重新手动选择。前端提交三级字段，卡片按省/市/区县显示并去重；`.m-weather-dialog` 使用 `position:fixed; inset:0; margin:auto` 显式居中，桌面与手机视口均保持居中
+- `weather/`：内置 `china_admin_divisions.json`（34 省级 / 365 地级 / 2907 县级，3306 条，MIT，来自 gonghuaze999-design/china-admin-divisions）；只把 `level=district` 的记录用于天气搜索；同时安装 `LICENSE`，说明见 `weather/README.md`
 - `99-zz-zte-flow-offload`（v4.7）：保留配置升级可能沿用旧 `/etc/config/firewall` 的 `flow_offloading=0`、`flow_offloading_hw=0`。首次启动且没有 `luci.main.zte_flow_offload_default` 标记时把两项设为 `1`；标记保存后不再覆盖用户之后的手动开关。旧配置升级后无需重新刷机或手动改 UCI，NPU 即可接管直连转发
 - 2.5G 口协商 2500 Mbps 但直连测速约 800 Mbps：先查上述两个 offload 开关和 `/proc/net/nf_flowtable_summary`。OpenClash 代理流量会重定向到用户态 `:7892`，不经过 flowtable，不能用 NPU offload 加速；国内直连放行流量可以。完整排查见 `docs/NETWORK-PERFORMANCE.md`
 - 天气城市由用户在左下角天气卡片搜索选择（Open-Meteo Geocoding），坐标保存在 `luci.main.weather_city/region/country/lat/lon`；无自动定位，所以未选择城市时显示“选择城市”
@@ -161,6 +171,7 @@ make -j8
 | 用菜单 `depends.uci` 按 `mediaurlbase` 隐藏 Vantage Dashboard 后，切换主题时菜单不更新 | `/tmp/luci-indexcache.*` 只按菜单文件集合做缓存键，节点 `satisfied` 结果会被缓存，切换主题后可能仍沿用旧结果 | 不要用 UCI 主题值做菜单依赖；在 MYOS 的 `app-shell.js` 前端过滤，并用 MYOS 模板的路径跳转兜底（`0011` + `0012`） |
 | 新 rootfs 默认 `flow_offloading=1/1`，但保留配置升级后仍是 0/0，2.5G 口约 800 Mbps | 保留配置升级保留旧 `/etc/config/firewall`；firewall4 包默认值不会覆盖已有配置；NPU/flowtable 没启用 | `99-zz-zte-flow-offload` 一次性迁移两个开关并把标记写入 `luci.main`；用 `nft list flowtables` 和 `/proc/net/nf_flowtable_summary` 验证 `hw` 计数 |
 | Mos 的“流量卸载类型”等下拉菜单只有部分选项可见，后面卡片像盖住了菜单 | ① `backdrop-filter` 卡片创建 stacking context，菜单被困在卡片内部；② `cbi-dropdown` 按滚动容器整页高度算空间，窗口底部附近不向上翻转 | `0014` 把可用空间改成容器与可视窗口的交集并自动向上展开；`0015` 给包含打开下拉的 `.cbi-section` 临时 `z-index:50` 抬升层级，低于工具栏 60、侧栏 100 和弹窗 1000 |
+| 天气只显示到城市，搜索弹窗位置不对，或旧天气看起来仍像自动定位 | 旧版依赖 IP 自动定位/Open-Meteo 城市级搜索；v4.9 改为内置行政区数据和手动区县选择，旧记录没有 `weather_district` 字段 | `0016` + `weather/china_admin_divisions.json`；必须重新在“选择城市”中选择到区县；弹窗显式 `position:fixed; inset:0; margin:auto`；旧 city-level 的 `luci.main.weather_*` 会被忽略 |
 
 ## 备注
 

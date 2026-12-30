@@ -8,7 +8,7 @@
 - **MYOS-NEW 无 Wi-Fi 主题**（来自 [zxl8888888888/an7581-Mos](https://github.com/zxl8888888888/an7581-Mos) 的 `luci-theme-myos-new`，v1.2.3-**r12**）
   - r12 针对无 Wi-Fi 机型：状态巡检跳过 `network.wireless` / `iwinfo` 采集，标记 `wireless_supported=false`，前端不再显示无线卡片与无线错误
 - **Vantage 主题 + Dashboard**（[anothaDev/luci-theme-vantage](https://github.com/anothaDev/luci-theme-vantage) **1.5.1**）：`luci-theme-vantage` + `luci-app-vantage` + 中文语言包；主题列表保留 `Mos` 与 `Vantage`，默认主题仍是 MYOS
-- **手动城市天气**：左下角天气不再用 IP 自动定位；点击“选择城市”搜索并选择（Open-Meteo Geocoding），城市保存到 `luci.main.weather_*`，升级保留
+- **手动城市天气（v4.9 精确到区县）**：左下角天气不再用 IP 自动定位，也不再调用 Open-Meteo Geocoding 搜索；点击“选择城市”手动搜索内置的中国省/市/区县行政区数据（含港澳台），结果显示并保存到区县级（如 `广东省 · 珠海市 · 香洲区`）；搜索弹窗在桌面和手机上都保持屏幕居中。旧的城市级/自动定位记录会被忽略并提示重新选择，天气数据仍由 Open-Meteo 提供
 - **主题列表/选择修复（v4.3，v4.4 完善）**：删除重复的 `MYOS_NEW`，只保留一个 `Mos`；升级时通过保存/恢复脚本保留管理员当前主题，不会被 Design/Bootstrap 默认脚本改回；v4.4 修复 marker 相同时脚本提前退出、主题再次被改回 Design 的问题
 - **Vantage 下的 MYOS 首页适配（v4.4，v4.5 完善）**：在 Vantage 点击“首页”时按 MYOS 的完整布局渲染，继续使用 Vantage 的侧栏/顶栏；同时修复标题、Mos 品牌图 404、深色外观跟随，以及无 Wi-Fi 机型隐藏无线卡片。v4.5 把 MYOS 样式限定在首页内容区，不再让按钮/输入框规则污染 Vantage 侧栏和顶栏
 - **Mos 登录页与导航修复（v4.6）**：修复登录页卡片卡在左上角的问题；Mos 下隐藏 Vantage 专属的“Dashboard”入口，访问 `/admin` 或 `/admin/dashboard` 时回到 Mos 首页 `/admin/myos`；Vantage 主题下 Dashboard 保持原样
@@ -23,18 +23,18 @@
 
 ## 固件下载
 
-在 [Releases](../../releases) 里下载 `zwrt-f7015tv3-openclash-myos-v4.8-sysupgrade.bin`（约 27 MB）。
+在 [Releases](../../releases) 里下载 `zwrt-f7015tv3-openclash-myos-v4.9-sysupgrade.bin`（约 27 MB）。
 
 | 文件 | 用途 |
 | :--- | :--- |
-| `zwrt-f7015tv3-openclash-myos-v4.8-sysupgrade.bin` | **正式固件**，LuCI / 系统升级用这个 |
-| `zwrt-f7015tv3-openclash-myos-v4.8-initramfs.itb` | 内存版，仅用于 TFTP 引导/救砖（24 MB，**超出 16 MB kernel 槽，不能写入 kernel 分区**） |
+| `zwrt-f7015tv3-openclash-myos-v4.9-sysupgrade.bin` | **正式固件**，LuCI / 系统升级用这个 |
+| `zwrt-f7015tv3-openclash-myos-v4.9-initramfs.itb` | 内存版，仅用于 TFTP 引导/救砖（24 MB，**超出 16 MB kernel 槽，不能写入 kernel 分区**） |
 
-校验（release v4.8）：
+校验（release v4.9）：
 
 ```
-sysupgrade.bin  3bf1d2a8482ff848ef1e184eda9993e404160fd8b3c5cc9feddd3471d879af41  (27,197,708 bytes)
-initramfs.itb   9e4abcb6265c4833e15f9d54351e7ddd2b5c040a43efe822f57db6bd9deda241  (24,727,368 bytes)
+sysupgrade.bin  29a2fdb84eba731d0cf27eb83b739fe1f99b68d0bc899f3d3b6d1bdfa51c5e45  (27,248,908 bytes)
+initramfs.itb   6d4d86e549913df2daed537e2a785f6d68b89655d7e59bfc00c619ed833eb57c  (24,773,032 bytes)
 ```
 
 > ⚠️ **`initramfs.itb` 绝不能通过 LuCI / `sysupgrade` 刷写**。它只能通过 TFTP/U-Boot 引导到内存。
@@ -58,10 +58,10 @@ initramfs.itb   9e4abcb6265c4833e15f9d54351e7ddd2b5c040a43efe822f57db6bd9deda241
 
 ### A. 已经跑 ZWRT / OpenWrt（最简单）
 
-LuCI → 系统 → 备份/固件升级 → 选 `…-v4.8-sysupgrade.bin` → **建议保留配置** → 刷写。
+LuCI → 系统 → 备份/固件升级 → 选 `…-v4.9-sysupgrade.bin` → **建议保留配置** → 刷写。
 通常 1–2 分钟后重启（备份配置较慢时请多等一会儿），浏览器 `⌘⇧R` 强刷。
 
-> v4.8 会保留 WAN/PPPoE、root 密码、当前主题和 NPU 硬件加速设置；主题迁移脚本会清理重复项并恢复你原来选择的主题。v4.7 起保留配置升级还会把旧防火墙配置一次性迁移到 `flow_offloading=1` / `flow_offloading_hw=1`，让 NPU 接管直连转发。只有想彻底重置时才取消“保留配置”。
+> v4.9 会保留 WAN/PPPoE、root 密码、当前主题和 NPU 硬件加速设置；主题迁移脚本会清理重复项并恢复你原来选择的主题。天气旧记录只有城市级，缺少区县字段，升级后左下角会提示重新“选择城市”，手动搜索并选中区县后才显示天气。v4.7 起保留配置升级还会把旧防火墙配置一次性迁移到 `flow_offloading=1` / `flow_offloading_hw=1`，让 NPU 接管直连转发。只有想彻底重置时才取消“保留配置”。
 
 ### B. 原厂固件、不想拆机
 
@@ -78,6 +78,12 @@ LuCI → 系统 → 备份/固件升级 → 选 `…-v4.8-sysupgrade.bin` → **
 
 ## 版本记录
 
+- **v4.9**（2026-12-30）
+  - 天气城市改为纯手动选择，不再使用 IP 自动定位和在线城市搜索：加入内置中国行政区数据，按省/市/区县三级匹配并直接使用区县坐标查询天气，例如 `广东省 · 珠海市 · 香洲区`
+  - 旧的市级/自动定位 `luci.main.weather_*` 没有 `weather_district` 字段，会被忽略；升级后左下角显示“未选择城市”，点击“选择城市”手动搜索并选中区县即可。之后天气卡片按省/市/区县显示并自动换行
+  - 搜索弹窗显式使用 `position:fixed; inset:0; margin:auto`，桌面与手机视口都保持居中；支持中文城市/区县名和带省市区一起输入，最多返回 40 条并提示匹配总数
+  - 天气数据仍由 Open-Meteo 提供；城市/区县搜索改用内置的中国行政区数据（含港澳台），不再依赖 `geocoding-api.open-meteo.com`，海外城市搜索不再提供。数据来源与 MIT 许可见 `weather/README.md`
+  - 保留 v4.8 的下拉菜单遮挡修复、v4.7 的 NPU 硬件 offload 自动迁移等
 - **v4.8**（2026-12-30）
   - 修复 Mos 主题下“流量卸载类型”等下拉菜单被遮挡：`.cbi-section` 的 `backdrop-filter` 毛玻璃会创建 stacking context，打开的下拉菜单即使 `z-index` 很高也被困在卡片内部，后面的“区域”卡片会盖住选项
   - 修复下拉菜单在浏览器窗口底部附近不自动向上翻转的问题：LuCI `ui.js` 原本只按滚动容器的整页高度计算可用空间，现在改用容器与可视窗口的交集，下方空间不足时向上展开，最大高度也限制在可见范围内
@@ -136,7 +142,7 @@ LuCI → 系统 → 备份/固件升级 → 选 `…-v4.8-sysupgrade.bin` → **
 | 首次启动自动开启 LAN DHCPv4 | `patches/uci-defaults/99-zte-onu-dhcp` |
 | 主题 `model_has_wireless`：无 Wi-Fi 型号跳过 wireless/iwinfo | `patches/0002-myos-no-wireless.patch` |
 | 拒绝原始 FIT/initramfs 升级包（v4.2 防误刷） | `patches/0003-zte-reject-raw-fit-sysupgrade.patch` |
-| 手动天气城市（移除 IP 自动定位） | `patches/0004-myos-weather-manual-city.patch` |
+| 手动天气城市（v4.3 移除 IP 自动定位；v4.9 改用内置行政区数据并精确到区县） | `patches/0004-myos-weather-manual-city.patch`、`patches/0016-myos-weather-district.patch`、`weather/` |
 | 主题列表只保留 Mos + Vantage；升级时始终恢复管理员当前主题（v4.4 修复 marker 提前退出） | `patches/0005-myos-theme-list-vantage.patch`、`patches/uci-defaults/20-zz-myos-theme-save`、`patches/uci-defaults/99-zz-myos-theme` |
 | Vantage 主题注册但不强制切换默认主题 | `patches/0006-vantage-register-without-default.patch` |
 | Vantage 下的 MYOS 首页兼容（CSS、布局脚本、外观跟随；`myos-new` 作用域放在 `main`） | `patches/0007-vantage-myoshome-compat.patch` |
@@ -145,6 +151,11 @@ LuCI → 系统 → 备份/固件升级 → 选 `…-v4.8-sysupgrade.bin` → **
 | Mos 登录页居中修复（`.m-auth` 作用域） | `patches/0010-myos-login-auth-scope.patch` |
 | Mos 侧栏隐藏 Vantage Dashboard 入口 | `patches/0011-myos-hide-vantage-dashboard-menu.patch` |
 | Mos 下 `/admin` 与 `/admin/dashboard` 跳转回 `/admin/myos` | `patches/0012-myos-dashboard-route.patch` |
+| MYOS 首页读取 ZTE NPU/flowtable 状态 | `patches/0013-myos-zte-acceleration-status.patch` |
+| 旧配置升级时开启 NPU flow offload | `patches/uci-defaults/99-zz-zte-flow-offload` |
+| LuCI 下拉菜单按可视窗口定位并自动向上展开 | `patches/0014-luci-dropdown-viewport-fit.patch` |
+| Mos 卡片内下拉抬升层级，避免被后续卡片遮挡 | `patches/0015-myos-dropdown-layer.patch` |
+| 天气手动搜索省/市/区县（本地数据），弹窗居中 | `patches/0016-myos-weather-district.patch`、`weather/china_admin_divisions.json` |
 | 首次启动启用 UPnP IGD + PCP/NAT-PMP | `patches/uci-defaults/99-zz-upnp-pcp` |
 | ZTE SQM 应用特征库 `oaf.db`（887 应用 / 1466 域名，ZOAF v2） | `oaf/oaf.db`（源 `oaf/signatures.src`，转换 `tools/convert_oaf.py`） |
 | 加入 `luci-theme-myos-new`（r12 无 Wi-Fi 版，来自 an7581-Mos） | 见 `docs/BUILD.md` |
