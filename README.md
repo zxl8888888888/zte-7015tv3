@@ -12,6 +12,7 @@
 - **主题列表/选择修复（v4.3，v4.4 完善）**：删除重复的 `MYOS_NEW`，只保留一个 `Mos`；升级时通过保存/恢复脚本保留管理员当前主题，不会被 Design/Bootstrap 默认脚本改回；v4.4 修复 marker 相同时脚本提前退出、主题再次被改回 Design 的问题
 - **Vantage 下的 MYOS 首页适配（v4.4，v4.5 完善）**：在 Vantage 点击“首页”时按 MYOS 的完整布局渲染，继续使用 Vantage 的侧栏/顶栏；同时修复标题、Mos 品牌图 404、深色外观跟随，以及无 Wi-Fi 机型隐藏无线卡片。v4.5 把 MYOS 样式限定在首页内容区，不再让按钮/输入框规则污染 Vantage 侧栏和顶栏
 - **Mos 登录页与导航修复（v4.6）**：修复登录页卡片卡在左上角的问题；Mos 下隐藏 Vantage 专属的“Dashboard”入口，访问 `/admin` 或 `/admin/dashboard` 时回到 Mos 首页 `/admin/myos`；Vantage 主题下 Dashboard 保持原样
+- **2.5G 转发与 NPU 硬件 offload（v4.7）**：保留配置升级的旧设备会自动把 firewall4 的 `flow_offloading` / `flow_offloading_hw` 从旧的 `0/0` 迁移为 `1/1`，让 LAN↔WAN 直连流量进入 ZX279133 NPU，不再全部挤在双核 CPU 软件路径上；MYOS 首页同时显示真实的 NPU 状态。OpenClash 代理流量仍走用户态 Clash，不能用硬件 offload 加速，原因与验证方法见 [2.5G 吞吐与 NPU offload](docs/NETWORK-PERFORMANCE.md)
 - **[OpenClash](https://github.com/vernesong/OpenClash) 0.48.002**（替代了之前的 nikki）
 - **UPnP IGD + PCP/NAT-PMP**：`miniupnpd-nftables` 2.3.9 + `luci-app-upnp`，首次启动自动启用；LuCI 中文界面
 - **升级保护（v4.2）**：拒绝把原始 FIT/initramfs 镜像当 `sysupgrade` 包，避免误刷 `initramfs.itb` 导致 UBI `rootfs` 卷丢失
@@ -21,18 +22,18 @@
 
 ## 固件下载
 
-在 [Releases](../../releases) 里下载 `zwrt-f7015tv3-openclash-myos-v4.6-sysupgrade.bin`（约 27 MB）。
+在 [Releases](../../releases) 里下载 `zwrt-f7015tv3-openclash-myos-v4.7-sysupgrade.bin`（约 27 MB）。
 
 | 文件 | 用途 |
 | :--- | :--- |
-| `zwrt-f7015tv3-openclash-myos-v4.6-sysupgrade.bin` | **正式固件**，LuCI / 系统升级用这个 |
-| `zwrt-f7015tv3-openclash-myos-v4.6-initramfs.itb` | 内存版，仅用于 TFTP 引导/救砖（24 MB，**超出 16 MB kernel 槽，不能写入 kernel 分区**） |
+| `zwrt-f7015tv3-openclash-myos-v4.7-sysupgrade.bin` | **正式固件**，LuCI / 系统升级用这个 |
+| `zwrt-f7015tv3-openclash-myos-v4.7-initramfs.itb` | 内存版，仅用于 TFTP 引导/救砖（24 MB，**超出 16 MB kernel 槽，不能写入 kernel 分区**） |
 
-校验（release v4.6）：
+校验（release v4.7）：
 
 ```
-sysupgrade.bin  40b0a7eff9192de145bab8b06e5407576a8bf1dd7ef8f356d06d5b2be36443fa  (27,197,708 bytes)
-initramfs.itb   63e871787ee3bd33028a9f94b2bead017ae99eccb4b064096cd9107e7fef087e  (24,727,288 bytes)
+sysupgrade.bin  47118a74e166234dee3e7220c9501e6c090ad898a165073e01ffbca5c3f4feb9  (27,197,708 bytes)
+initramfs.itb   0812aef9334d12863e8207b3b6c32acfc65cfc6f2cd803ddc273a3943b725e20  (24,728,324 bytes)
 ```
 
 > ⚠️ **`initramfs.itb` 绝不能通过 LuCI / `sysupgrade` 刷写**。它只能通过 TFTP/U-Boot 引导到内存。
@@ -56,10 +57,10 @@ initramfs.itb   63e871787ee3bd33028a9f94b2bead017ae99eccb4b064096cd9107e7fef087e
 
 ### A. 已经跑 ZWRT / OpenWrt（最简单）
 
-LuCI → 系统 → 备份/固件升级 → 选 `…-v4.6-sysupgrade.bin` → **建议保留配置** → 刷写。
+LuCI → 系统 → 备份/固件升级 → 选 `…-v4.7-sysupgrade.bin` → **建议保留配置** → 刷写。
 通常 1–2 分钟后重启（备份配置较慢时请多等一会儿），浏览器 `⌘⇧R` 强刷。
 
-> v4.6 会保留 WAN/PPPoE、root 密码和当前主题；主题迁移脚本会清理重复项并恢复你原来选择的主题。只有想彻底重置时才取消“保留配置”。
+> v4.7 会保留 WAN/PPPoE、root 密码和当前主题；主题迁移脚本会清理重复项并恢复你原来选择的主题。保留配置升级时还会一次性把旧防火墙配置迁移到 `flow_offloading=1` / `flow_offloading_hw=1`，让 NPU 接管直连转发。只有想彻底重置时才取消“保留配置”。
 
 ### B. 原厂固件、不想拆机
 
@@ -76,6 +77,11 @@ LuCI → 系统 → 备份/固件升级 → 选 `…-v4.6-sysupgrade.bin` → **
 
 ## 版本记录
 
+- **v4.7**（2026-12-30）
+  - 修复 2.5G 网口协商 2500 Mbps、直连测速却约 800 Mbps 的根因：保留配置升级的设备沿用了旧 `/etc/config/firewall` 的 `flow_offloading=0` / `flow_offloading_hw=0`，NPU 和 flowtable 一直未启用，所有转发走双核 CPU。新增首次启动迁移脚本，把两项设为 `1`；迁移标记保存在 `luci.main`，之后手动关闭硬件加速不会被升级覆盖
+  - MYOS 首页“硬件加速”状态改为读取防火墙开关与 `/proc/net/nf_flowtable_summary`，显示 NPU 硬件加速、待机、未接管或未启用，不再因为设备没有 `luci.turboacc` 而一直显示“未获取”
+  - OpenClash 的国内放行/本地流量可继续进入 NPU；命中代理规则的流量会重定向到用户态 Clash `:7892`，不在 flowtable 路径里，不能由 NPU 加速。排查与验证见 `docs/NETWORK-PERFORMANCE.md`
+  - 保留 v4.6 的 Mos 登录页与导航修复、Vantage 首页适配、主题升级保留、手动天气、OpenClash、UPnP 与 raw FIT 升级保护
 - **v4.6**（2026-12-29）
   - Mos 登录页修复：`.m-auth` 是 `<body>` 自身的类，v4.5 的样式作用域把它误写成后代选择器；现在 `body.myos-new.m-auth` 重新成为居中网格，登录卡片恢复正常位置
   - Mos 导航修复：在 MYOS 的侧栏构建中过滤 Vantage 专属的 `admin/dashboard` 入口；登录后以及直接访问 `/admin`、`/admin/dashboard` 时由 MYOS 模板跳转到 `/admin/myos`

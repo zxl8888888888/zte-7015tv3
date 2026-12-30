@@ -70,12 +70,18 @@ install -m755 patches/uci-defaults/99-zz-myos-theme \
 #    c9) v4.6：Mos 主题下 /admin 与 /admin/dashboard 回到首页
 (cd package/myos/luci-theme-myos-new && \
  patch -p1 < ../../../patches/0012-myos-dashboard-route.patch)
+#    c10) v4.7：MYOS 首页显示 ZTE NPU 硬件加速的真实状态
+(cd package/myos/luci-theme-myos-new && \
+ patch -p1 < ../../../patches/0013-myos-zte-acceleration-status.patch)
 #    d) 内置 ZTE SQM 应用特征库 oaf.db（887 应用 / 1466 域名，ZOAF v2）
 install -D -m644 oaf/oaf.db target/linux/zte/base-files/etc/sqm-npu/oaf.db
 #    e) 拒绝把原始 FIT/initramfs 当作 sysupgrade 包（v4.2 防误刷）
 patch -p1 < patches/0003-zte-reject-raw-fit-sysupgrade.patch
 #    f) 首次启动启用 UPnP IGD + PCP/NAT-PMP
 install -m755 patches/uci-defaults/99-zz-upnp-pcp \
+      target/linux/zte/base-files/etc/uci-defaults/
+#    g) v4.7：旧设备保留配置升级时迁移到 NPU 硬件 flow offload
+install -m755 patches/uci-defaults/99-zz-zte-flow-offload \
       target/linux/zte/base-files/etc/uci-defaults/
 
 # 5. 配置
@@ -92,7 +98,7 @@ make -j8
 `zwrt-zte-zx279133-zte_f7015tv3-initramfs.itb` 与
 `zwrt-zte-zx279133-zte_f7015tv3-squashfs-sysupgrade.bin`。
 
-## 配置要点（v4.6）
+## 配置要点（v4.7）
 
 - `CONFIG_PACKAGE_luci-theme-myos-new=y`（r12 无 Wi-Fi 主题 + no-wireless 补丁）
 - `CONFIG_PACKAGE_luci-theme-vantage=y`、`CONFIG_PACKAGE_luci-app-vantage=y`（Vantage 1.5.1，主题 + Dashboard）
@@ -106,6 +112,9 @@ make -j8
 - `patches/0010`：`.m-auth` 是登录页 `<body>` 自己的类，必须写成 `.myos-new.m-auth`（不能是后代 `.myos-new .m-auth`）；同时更新 MYOS 的 `style.css` 查询版本
 - `patches/0011`：MYOS 的侧栏脚本 `app-shell.js` 把 `admin/dashboard` 加入 `suppressed`；Vantage 主题使用自己的菜单脚本，因此 Vantage 下 Dashboard 仍保留
 - `patches/0012`：已登录时，MYOS 的 `header.ut` 在路径为 `/admin` 或 `/admin/dashboard` 时立即 `location.replace('/admin/myos')`，登录后的默认落地页也回到 Mos 首页；未登录的登录页（`blank_page`）不执行该脚本
+- `patches/0013`：ZTE ZX279133 没有 TurboACC/MediaTek HNAT 的 ubus 接口。MYOS 首页的加速卡片在原有接口都没有结果时，读取 `firewall.@defaults[0]` 的 `flow_offloading`/`flow_offloading_hw` 与 `/proc/net/nf_flowtable_summary`，显示 NPU 已启用、待机、未接管或 NPU 未启用
+- `99-zz-zte-flow-offload`（v4.7）：保留配置升级可能沿用旧 `/etc/config/firewall` 的 `flow_offloading=0`、`flow_offloading_hw=0`。首次启动且没有 `luci.main.zte_flow_offload_default` 标记时把两项设为 `1`；标记保存后不再覆盖用户之后的手动开关。旧配置升级后无需重新刷机或手动改 UCI，NPU 即可接管直连转发
+- 2.5G 口协商 2500 Mbps 但直连测速约 800 Mbps：先查上述两个 offload 开关和 `/proc/net/nf_flowtable_summary`。OpenClash 代理流量会重定向到用户态 `:7892`，不经过 flowtable，不能用 NPU offload 加速；国内直连放行流量可以。完整排查见 `docs/NETWORK-PERFORMANCE.md`
 - 天气城市由用户在左下角天气卡片搜索选择（Open-Meteo Geocoding），坐标保存在 `luci.main.weather_city/region/country/lat/lon`；无自动定位，所以未选择城市时显示“选择城市”
 - Vantage Dashboard 占用 `/admin/dashboard`（菜单覆盖），MYOS 首页仍是 `/admin/myos`，且 v4.4 起在 Vantage 侧栏“首页”中以 Vantage 外壳渲染；无 Wi-Fi 的 F7015TV3 上 `luci.vantage wireless` 返回空对象，面板走 wired-only 降级
 - 光功率偏移 (`pon.main.ddm_rx_offset` / `ddm_tx_offset`) 不改链路，只改读数；本机 OEM 补偿关闭的情况见 `docs/OPTICAL.md`
@@ -142,6 +151,7 @@ make -j8
 | Mos 登录页卡片卡在左上角、页面大面积空白 | `.m-auth` 是 `<body>` 自身的状态类；v4.5 的作用域改写把它变成了后代选择器 `.myos-new .m-auth`，登录网格布局没有命中 | `0010` 改为 `.myos-new.m-auth`；登录页的 `min-height`、grid 居中和 padding 恢复，同时更新 MYOS 的 `style.css` 查询版本 |
 | Mos 主题按 Vantage 的“Dashboard”会跳到“概览” | Vantage 应用注册了全局的 `admin/dashboard` 菜单；Vantage 的 overview 视图检测到当前不是 Vantage 主题时，会按上游设计退回 LuCI 的 Dashboard/Status→Overview | `0011` 在 MYOS 的菜单脚本里隐藏该入口；`0012` 让 Mos 下访问 `/admin`、`/admin/dashboard` 直接回到 `/admin/myos`。Vantage 主题下菜单和 Dashboard 保持不变 |
 | 用菜单 `depends.uci` 按 `mediaurlbase` 隐藏 Vantage Dashboard 后，切换主题时菜单不更新 | `/tmp/luci-indexcache.*` 只按菜单文件集合做缓存键，节点 `satisfied` 结果会被缓存，切换主题后可能仍沿用旧结果 | 不要用 UCI 主题值做菜单依赖；在 MYOS 的 `app-shell.js` 前端过滤，并用 MYOS 模板的路径跳转兜底（`0011` + `0012`） |
+| 新 rootfs 默认 `flow_offloading=1/1`，但保留配置升级后仍是 0/0，2.5G 口约 800 Mbps | 保留配置升级保留旧 `/etc/config/firewall`；firewall4 包默认值不会覆盖已有配置；NPU/flowtable 没启用 | `99-zz-zte-flow-offload` 一次性迁移两个开关并把标记写入 `luci.main`；用 `nft list flowtables` 和 `/proc/net/nf_flowtable_summary` 验证 `hw` 计数 |
 
 ## 备注
 
