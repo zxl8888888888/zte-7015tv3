@@ -1,0 +1,47 @@
+--- a/ucode/template/themes/vantage/header.ut
++++ b/ucode/template/themes/vantage/header.ut
+@@ -10,6 +10,11 @@
+ -#}
+ {%
+ 	const authed = !!ctx.authsession;
++	/* MyOS 的首页 view 带着自己的组件样式与布局脚本，切到 Vantage 后仍要
++	   按原设计渲染，而不是被当成一个没有样式的普通 LuCI view。只在这个
++	   view 上加载，避免 MyOS 的全局样式影响 Vantage 的其他页面。 */
++	const myos_home = authed && dispatched?.action?.type == 'view' &&
++		dispatched.action.path == 'myos-new/home-mos';
+ 	/* LuCI renders its 404 with the deepest node it resolved: a category
+ 	   (firstchild) or a node without an action, whose title is not the
+ 	   page asked for. Visitors who are not logged in get no title at all. */
+@@ -174,6 +179,25 @@
+ <link rel="icon" href="{{ media }}/logo.svg" type="image/svg+xml">
+ <script src="{{ entityencode(dispatcher.build_url('admin/translations', dispatcher.lang), true) }}"></script>
+ <script src="{{ resource }}/cbi.js"></script>
++{% if (myos_home): %}
++{# MyOS 首页在 Vantage 下沿用 Vantage 的导航外壳，只补上它自己的样式和
++   布局脚本；外观模式跟随 Vantage 的设置和顶部切换按钮。 #}
++<script>
++(function () {
++	var root = document.documentElement;
++	var sync = function () {
++		root.setAttribute('data-appearance', root.getAttribute('data-darkmode') === 'true' ? 'dark' : 'light');
++	};
++	sync();
++	if (window.MutationObserver)
++		new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: [ 'data-darkmode' ] });
++})();
++</script>
++<link rel="stylesheet" href="/luci-static/myos-new/style.css?v=20261230-content-scope">
++<link rel="stylesheet" href="/luci-static/myos-new/liquid.css?v=20261230-content-scope">
++<link rel="stylesheet" href="/luci-static/myos-new/refine.css?v=20261230-content-scope">
++<script src="/luci-static/myos-new/layout.js?v=20261230-content-scope"></script>
++{% endif %}
+ </head>
+ <body class="lang_{{ lang }}{{ authed ? ' vt-auth' : ' vt-anon' }}" data-page="{{ entityencode(join('-', ctx.request_path), true) }}">
+ {% if (blank_page): %}
+@@ -230,5 +254,5 @@
+ 			</div>
+ 		</header>
+ 		<nav class="vt-tabs" id="vt-tabs" aria-label="{{ entityencode(_('Page tabs'), true) }}" hidden></nav>
+-		<main id="maincontent" class="vt-main">
++		<main id="maincontent" class="vt-main{{ myos_home ? ' myos-new' : '' }}">
+ {% endif %}

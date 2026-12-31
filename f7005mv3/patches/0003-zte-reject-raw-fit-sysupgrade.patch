@@ -1,0 +1,42 @@
+--- a/target/linux/zte/base-files/lib/upgrade/platform.sh
++++ b/target/linux/zte/base-files/lib/upgrade/platform.sh
+@@ -1474,6 +1474,23 @@
+ 	echo b 2>/dev/null > /proc/sysrq-trigger
+ }
+ 
++# A raw FIT is a kernel image, optionally carrying an initramfs. On the
++# raw-kernel + shared-UBI layout nand_do_flash_file() would treat it as a
++# kernel-only UBI upgrade: it creates a UBI "kernel" volume and drops the
++# rootfs volume, leaving the system unable to mount its root filesystem.
++# Require the complete sysupgrade tar (kernel + rootfs) for normal upgrades.
++zte_refuse_raw_fit() {
++	local img="$1"
++	local cmd file_type
++
++	cmd="$(identify_if_gzip "$img")cat"
++	file_type="$(identify "$img" "$cmd" "")"
++	[ "$file_type" = "fit" ] || return 0
++
++	v "raw FIT/initramfs image is not a sysupgrade package; use the sysupgrade .bin (initramfs.itb is for TFTP/RAM boot only)"
++	return 1
++}
++
+ zte_pure_ubi_check_image() {
+ 	local img="$1"
+ 	local ubi cmd board_dir kmagic ksz rtype rsz part_sz
+@@ -1589,6 +1606,7 @@
+ 					v "flash upgrade disabled: target MTD partition is read-only"
+ 					return 1
+ 				fi
++				zte_refuse_raw_fit "$1" || return 1
+ 				if zte_tar_root_is_ubi "$1"; then
+ 					zte_dual_ubi_check_image "$1"
+ 				else
+@@ -1693,6 +1711,7 @@
+ 					v "flash upgrade disabled: target MTD partition is read-only"
+ 					return 1
+ 				fi
++				zte_refuse_raw_fit "$1" || return 1
+ 				if zte_tar_root_is_ubi "$1"; then
+ 					zte_dual_ubi_do_upgrade "$1" || {
+ 						v "ZTE Syzygy single-UBI firmware flash failed"

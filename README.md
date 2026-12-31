@@ -42,6 +42,22 @@ initramfs.itb   6d4d86e549913df2daed537e2a785f6d68b89655d7e59bfc00c619ed833eb57c
 > 造成内核 panic、无限重启。v4.2 起已在升级校验中拒绝原始 FIT/initramfs。
 > 如果已经踩到这个坑，恢复步骤见 `docs/TROUBLESHOOTING.md` 第 8 节。
 
+### ZTE F7005MV3（同 v4.9 发布）
+
+同一 Release **v4.9** 也包含 **中兴 ZXHN F7005MV3（中国移动，ZX279133，无 Wi-Fi，双 USB）** 的固件，源码/补丁/文档在 [`f7005mv3/`](f7005mv3/)（功能与 F7015TV3 v4.9 完全一致，并做了 F7005MV3 机型适配）：
+
+| 文件 | 用途 |
+| :--- | :--- |
+| `zwrt-f7005mv3-openclash-myos-v4.9-sysupgrade.bin` | **正式固件**，LuCI / 系统升级用这个 |
+| `zwrt-f7005mv3-openclash-myos-v4.9-initramfs.itb` | 内存版，仅用于 TFTP 引导/救砖（**不能写入 16 MB kernel 槽，也不能当 sysupgrade 包**） |
+
+```
+sysupgrade.bin  80fbb519936ddbca7ea6f0c9b684df160709b7d5549b9ae7e215194d19748017  (27,248,923 bytes)
+initramfs.itb   f6cebc67f16c45853b47b18b0264346deaa621625e45921f6256cd0341080497  (24,773,780 bytes)
+```
+
+F7005MV3 分区为 249 MiB 布局（`u-boot 3M@0`、`others 2M@0x300000`、`parameter tags 2M@0x500000`、`kernel 16M@0x700000`、`ubi 233M@0x1700000`），原厂首次刷机需 TTL + TFTP，步骤见 [`f7005mv3/docs/FLASH-TTL.md`](f7005mv3/docs/FLASH-TTL.md)。
+
 ## 硬件与分区
 
 | 项目 | 值 |

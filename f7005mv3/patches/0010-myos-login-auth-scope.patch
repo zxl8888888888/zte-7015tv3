@@ -1,0 +1,22 @@
+--- a/root/www/luci-static/myos-new/style.css
++++ b/root/www/luci-static/myos-new/style.css
+@@ -242,7 +242,7 @@
+ .myos-new .tooltip{position:relative}.myos-new .tooltip .tooltip-container{display:none;position:absolute;z-index:200;background:var(--m-surface);color:var(--m-text);padding:12px;border:1px solid var(--m-line);border-radius:9px;box-shadow:var(--m-shadow)}.myos-new .tooltip:hover .tooltip-container{display:block}
+ .myos-new pre,.myos-new code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.8rem}.myos-new pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--m-soft);padding:16px;border-radius:10px}
+ .myos-new iframe{max-width:100%;border:0}#view{min-width:0}.spinning{padding:22px;color:var(--m-muted)}.spinning:before{content:"";display:inline-block;width:14px;height:14px;border:2px solid var(--m-line);border-top-color:var(--m-blue);border-radius:50%;margin-right:9px;animation:m-spin .75s linear infinite}
+-@keyframes m-spin{to{transform:rotate(360deg)}}.myos-new .m-auth{min-height:100dvh;display:grid;place-items:center;padding:22px}
++@keyframes m-spin{to{transform:rotate(360deg)}}.myos-new.m-auth{min-height:100dvh;display:grid;place-items:center;padding:22px}
+ .myos-new .m-login{width:min(390px,100%);padding:38px;background:var(--m-glass);border:1px solid var(--m-edge);border-radius:26px;box-shadow:var(--m-shadow);backdrop-filter:blur(32px) saturate(160%);-webkit-backdrop-filter:blur(32px) saturate(160%)}
+ .myos-new .m-login-brand{display:flex;gap:12px;align-items:center;font-weight:650;font-size:1.1rem;margin-bottom:35px}.myos-new .m-login h1{font-size:2rem;margin-bottom:10px}.myos-new .m-login>p{color:var(--m-muted);font-size:.86rem;margin-bottom:27px}
+ .myos-new .m-login form label{display:block;font-size:.74rem;margin:14px 0 6px}.myos-new .m-login input{width:100%;height:44px}.myos-new .m-login button{width:100%;margin-top:23px;min-height:44px}.myos-new .m-login>small{display:block;text-align:center;margin-top:27px;font-size:.69rem}
+--- a/root/usr/share/ucode/luci/template/themes/myos-new/header.ut
++++ b/root/usr/share/ucode/luci/template/themes/myos-new/header.ut
+@@ -21,7 +21,7 @@
+ } catch (_) {}
+ document.querySelector('meta[name="theme-color"]').content = document.documentElement.dataset.appearance === 'dark' ? '#090a0c' : '#edf0f4';
+ </script>
+-<link rel="stylesheet" href="{{ media }}/style.css?v=20261230-content-scope">
++<link rel="stylesheet" href="{{ media }}/style.css?v=20261229-login-menu">
+ <link rel="stylesheet" href="{{ media }}/liquid.css?v=20261230-content-scope">
+ <link rel="stylesheet" href="{{ media }}/refine.css?v=20261230-content-scope">
+ {% if (node?.css): %}<link rel="stylesheet" href="{{ resource }}/{{ node.css }}">{% endif %}

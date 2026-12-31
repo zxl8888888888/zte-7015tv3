@@ -1,0 +1,19 @@
+--- a/htdocs/luci-static/resources/ui.js
++++ b/htdocs/luci-static/resources/ui.js
+@@ -1349,10 +1349,14 @@
+ 
+ 			window.requestAnimationFrame(() => {
+ 				const containerRect = scrollParent.getBoundingClientRect();
++				// The scroll container may extend beyond the visible viewport;
++				// only the part currently on screen can hold the open menu.
++				const viewportTop = Math.max(containerRect.top, 0);
++				const viewportBottom = Math.min(containerRect.bottom, document.documentElement.clientHeight || window.innerHeight);
+ 				const itemHeight = li[Math.max(0, li.length - 2)].getBoundingClientRect().height;
+ 				let fullHeight = 0;
+-				const spaceAbove = rect.top - containerRect.top;
+-				const spaceBelow = containerRect.bottom - rect.bottom;
++				const spaceAbove = rect.top - viewportTop;
++				const spaceBelow = viewportBottom - rect.bottom;
+ 
+ 				for (let i = 0; i < (items == -1 ? li.length : items); i++)
+ 					fullHeight += li[i].getBoundingClientRect().height;

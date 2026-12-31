@@ -1,0 +1,25 @@
+--- a/root/www/luci-static/myos-new/refine.css
++++ b/root/www/luci-static/myos-new/refine.css
+@@ -178,6 +178,11 @@
+  background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;
+ }
+ .myos-new .cbi-section .cbi-section{border-color:var(--m-line);border-radius:16px;padding:16px}
++/* Glass cards create a stacking context through backdrop-filter. Raise a card
++   containing an open dropdown above later cards (z-index auto) while keeping
++   the menu below the sticky toolbar (60) and sidebar (100). Without this the
++   next card paints over the open option list. */
++.myos-new .cbi-section:has(.cbi-dropdown[open]){position:relative;z-index:50}
+ :root[data-glass="solid"] .myos-new .cbi-section{background:var(--m-surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+ .myos-new .cbi-section>h3{font-size:18px;line-height:1.4;margin-bottom:18px}
+ .myos-new .cbi-value{gap:20px;padding:14px 0;align-items:flex-start}
+--- a/root/usr/share/ucode/luci/template/themes/myos-new/header.ut
++++ b/root/usr/share/ucode/luci/template/themes/myos-new/header.ut
+@@ -23,7 +23,7 @@
+ </script>
+ <link rel="stylesheet" href="{{ media }}/style.css?v=20261229-login-menu">
+ <link rel="stylesheet" href="{{ media }}/liquid.css?v=20261230-content-scope">
+-<link rel="stylesheet" href="{{ media }}/refine.css?v=20261230-content-scope">
++<link rel="stylesheet" href="{{ media }}/refine.css?v=20261230-dropdown-layer">
+ {% if (node?.css): %}<link rel="stylesheet" href="{{ resource }}/{{ node.css }}">{% endif %}
+ {% if (css): %}<style>{{ css }}</style>{% endif %}
+ <script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}"></script>

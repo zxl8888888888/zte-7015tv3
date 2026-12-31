@@ -1,0 +1,17 @@
+--- a/root/usr/lib/lua/luci/controller/myos_new.lua
++++ b/root/usr/lib/lua/luci/controller/myos_new.lua
+@@ -34,7 +34,13 @@
+ -- HG5382A and the Nokia XG-040G/XG-140G boards have no wireless hardware.
+ local function model_has_wireless(board)
+     local identity = ((board.model or "") .. " " .. (board.board_name or "")):lower():gsub("[^%w]", "")
+-    if identity:find("hg5382a") or identity:find("xg040g") or identity:find("xg140g") then
++    if identity:find("hg5382a") or identity:find("xg040g") or identity:find("xg140g") or
++       identity:find("f7015tv3") or identity:find("f7005tv3") or identity:find("f7015uv3b") or
++       identity:find("f7005mv3") then
++        return false
++    end
++    -- No-WiFi boards in general: no ieee80211 radio is registered at all.
++    if not require("nixio.fs").access("/sys/class/ieee80211") then
+         return false
+     end
+     return true
