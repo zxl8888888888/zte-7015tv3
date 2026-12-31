@@ -1,7 +1,7 @@
 # 编译说明
 
 本仓库不包含完整的 OpenWrt 源码树，只包含「相对上游的改动 + 完整 .config + 自制工具」。
-按下面步骤即可复现 **F7015TV3** 和 **F7005MV3** 两个型号；两个型号使用同一套源码、功能补丁和数据，各自使用对应的 `.config`、机型 DTS 补丁和发布文件名。
+按下面步骤即可复现 **F7015TV3**、**F7005MV3** 和 **F7615UV3b** 三个型号；三个型号使用同一套源码、功能补丁和数据，各自使用对应的 `.config`、机型 DTS 补丁和发布文件名。其中 F7615UV3b 是带 MT7916 Wi-Fi 6 的机型，会额外启用无线协议栈。
 
 ## 环境
 
@@ -12,7 +12,7 @@
 ## 步骤
 
 ```bash
-# 1. 上游源码（固定 2026-12-28 的 770b9f0c；两个型号共用同一基线）
+# 1. 上游源码（固定 2026-12-28 的 770b9f0c；三个型号共用同一基线）
 git clone https://github.com/fxfall/ZWRT.git
 cd ZWRT
 git checkout 770b9f0ccf82e83901a3110f8c9611e4d631b44c
@@ -38,9 +38,10 @@ mkdir -p package/openclash && cp -r /tmp/openclash/luci-app-openclash package/op
 
 # 4. 打补丁 / 加 uci-defaults / 数据
 #    a) u-boot 分区可写（否则内存版里改不了 U-Boot env）
-#       两个型号各有一份 DTS 补丁，两个都要应用到同一源码树
+#       三个型号各有一份 DTS 补丁，三份都要应用到同一源码树
 patch -p1 < patches/0001-f7015tv3-u-boot-writable.patch
 patch -p1 < patches/0001-f7005mv3-u-boot-writable.patch
+patch -p1 < patches/0001-f7615uv3b-u-boot-writable.patch
 #    b) 首次启动开 DHCP / 默认切 MYOS 主题（注意排序要在 99-zx279133-theme 之后）
 install -m755 patches/uci-defaults/99-zte-onu-dhcp \
       target/linux/zte/base-files/etc/uci-defaults/
@@ -48,7 +49,7 @@ install -m755 patches/uci-defaults/20-zz-myos-theme-save \
       target/linux/zte/base-files/etc/uci-defaults/
 install -m755 patches/uci-defaults/99-zz-myos-theme \
       target/linux/zte/base-files/etc/uci-defaults/
-#    c) 主题：无 Wi-Fi 型号（含 f7005mv3）不采集 wireless/iwinfo（模型名单 + /sys/class/ieee80211 兜底）
+#    c) 主题：无 Wi-Fi 型号（含 f7005mv3；不含带 Wi-Fi 的 f7615uv3b）不采集 wireless/iwinfo（模型名单 + /sys/class/ieee80211 兜底）
 (cd package/myos/luci-theme-myos-new && patch -p1 < ../../../patches/0002-myos-no-wireless.patch)
 #    c2) v4.3：手动城市天气（移除 IP 自动定位）与主题列表去重（Mos + Vantage）
 (cd package/myos/luci-theme-myos-new && \
@@ -103,7 +104,7 @@ install -D -m644 weather/china_admin_divisions.json \
 install -D -m644 weather/LICENSE \
       target/linux/zte/base-files/etc/myos-weather/LICENSE
 
-# 5. 配置 + 编译（两个型号分别构建；推荐两个独立构建树）
+# 5. 配置 + 编译（三个型号分别构建；推荐各用独立构建树）
 # --- F7015TV3 ---
 cp config/zwrt-f7015tv3-openclash-myos.config .config
 printf '1\n' > version          # 必须为数字，避免 ~unknown 或非数字 REVISION
@@ -116,31 +117,44 @@ make -j8
 cp config/zwrt-f7005mv3-openclash-myos.config .config
 make defconfig
 make -j8
+# --- F7615UV3b（带 Wi-Fi 6）---
+# 同样推荐独立构建树；切换后确认目标配置为 DEVICE_zte_f7615uv3b，
+# 首次带无线包构建会额外下载 mt7916-firmware / prplmesh 等源码
+cp config/zwrt-f7615uv3b-openclash-myos.config .config
+make defconfig
+make download -j8
+make -j8
 ```
 
 产物在 `bin/targets/zte/zx279133/`：
 
 - F7015TV3：`zwrt-zte-zx279133-zte_f7015tv3-squashfs-sysupgrade.bin`、`zwrt-zte-zx279133-zte_f7015tv3-initramfs.itb`
 - F7005MV3：`zwrt-zte-zx279133-zte_f7005mv3-squashfs-sysupgrade.bin`、`zwrt-zte-zx279133-zte_f7005mv3-initramfs.itb`
+- F7615UV3b：`zwrt-zte-zx279133-zte_f7615uv3b-squashfs-sysupgrade.bin`、`zwrt-zte-zx279133-zte_f7615uv3b-initramfs.itb`
 
-发布到 GitHub Release 时重命名，两个型号使用同一版本号：
+发布到 GitHub Release 时重命名，三个型号使用同一版本号：
 
 ```text
 zwrt-f7015tv3-openclash-myos-<版本>-sysupgrade.bin
 zwrt-f7015tv3-openclash-myos-<版本>-initramfs.itb
 zwrt-f7005mv3-openclash-myos-<版本>-sysupgrade.bin
 zwrt-f7005mv3-openclash-myos-<版本>-initramfs.itb
+zwrt-f7615uv3b-openclash-myos-<版本>-sysupgrade.bin
+zwrt-f7615uv3b-openclash-myos-<版本>-initramfs.itb
 ```
 
-两个型号的 `.config` 只有目标设备段落不同（`DEVICE_zte_f7015tv3` / `DEVICE_zte_f7005mv3`）；推荐为每个型号保留独立构建树/容器。仅切换 `.config` 后重新编译也可以，但务必核对最终产物型号。
+三份 `.config` 的差异：`f7015tv3` / `f7005mv3` 是两份无 Wi-Fi 配置，只有目标设备段落不同；`f7615uv3b` 除目标设备换成 `DEVICE_zte_f7615uv3b` 外，还启用了 MT7916 无线和 EasyMesh 相关包。推荐为每个型号保留独立构建树/容器。仅切换 `.config` 后重新编译也可以，但务必核对最终产物型号。
 
 ## 配置要点（v4.9）
 
-- 两套 `.config`：`config/zwrt-f7015tv3-openclash-myos.config`（`CONFIG_TARGET_PROFILE="DEVICE_zte_f7015tv3"`）和 `config/zwrt-f7005mv3-openclash-myos.config`（`CONFIG_TARGET_PROFILE="DEVICE_zte_f7005mv3"`）；两者只有目标设备段落不同，其余版本与包配置一致
-- `patches/0001-f7015tv3-u-boot-writable.patch` + `patches/0001-f7005mv3-u-boot-writable.patch`：分别去掉各自机型 DTS 的 `u-boot` `read-only`；同一源码树需要同时应用两份补丁
-- `patches/0002-myos-no-wireless.patch`：无 Wi-Fi 名单包含 `f7015tv3` / `f7005tv3` / `f7015uv3b` / `f7005mv3`，并保留 `/sys/class/ieee80211` 兜底
-- 两个型号发布版本同步：不修改 `include/version.mk`，固件内保持上游默认 `ZWRT 25.12-SNAPSHOT 1`；版本号只用于 Release 标签和文件名。`version` 文件必须保持数字 `1`（apk 版本约束）
+- 三套 `.config`：`config/zwrt-f7015tv3-openclash-myos.config`（`DEVICE_zte_f7015tv3`）、`config/zwrt-f7005mv3-openclash-myos.config`（`DEVICE_zte_f7005mv3`）和 `config/zwrt-f7615uv3b-openclash-myos.config`（`DEVICE_zte_f7615uv3b`）；前两者只有目标设备段落不同，F7615UV3b 另外启用无线相关包
+- `patches/0001-f7015tv3-u-boot-writable.patch` + `patches/0001-f7005mv3-u-boot-writable.patch` + `patches/0001-f7615uv3b-u-boot-writable.patch`：分别去掉各自机型 DTS 的 `u-boot` `read-only`；同一源码树需要同时应用三份补丁
+- `patches/0002-myos-no-wireless.patch`：无 Wi-Fi 名单包含 `f7015tv3` / `f7005tv3` / `f7015uv3b` / `f7005mv3`，并保留 `/sys/class/ieee80211` 兜底。**`f7615uv3b` 故意不在名单里**：它带 MT7916 Wi-Fi，主题会检查 `/sys/class/ieee80211` 后按带 Wi-Fi 机型显示无线卡片和状态
+- 三个型号发布版本同步：不修改 `include/version.mk`，固件内保持上游默认 `ZWRT 25.12-SNAPSHOT 1`；版本号只用于 Release 标签和文件名。`version` 文件必须保持数字 `1`（apk 版本约束）
 - F7005MV3 双 USB（1× USB 3.0 + 1× USB 2.0）；镜像带 `kmod-usb-storage` / `kmod-usb-storage-uas` / `kmod-usb-ledtrig-usbport`
+- F7615UV3b 带 MT7916 DBDC Wi-Fi 6：`.config` 启用 `wifi-scripts`、`wireless-regdb`、`iw`、`kmod-mt7915e`、`kmod-mt7916-firmware`、`wpad-openssl`、`zte-wlan-caldata`、`prplmesh`、`prplmesh-helper`（后两项是设备定义里的 `ZTE_WIFI_MESH_PACKAGES`）；`make defconfig` 会自动补齐 `kmod-cfg80211`、`kmod-mac80211`、`kmod-mt76-core`、`kmod-mt76-connac`、`hostapd-common`、`MAC80211_DEBUGFS`、`MAC80211_MESH` 等依赖。`iwinfo` CLI 未单独启用，`rpcd-mod-iwinfo` / `libiwinfo` 已由主题和 Vantage 拉入
+- F7615UV3b 的分区与另两个型号不同（前 23 MiB 只读 + 尾部 1 MiB `bbt_reserved`，kernel `16 MiB @ 0x1700000`、ubi `216 MiB @ 0x2700000`），别混用偏移；Wi-Fi 校准在只读 `wlan` 分区
+- F7615UV3b 的 MT7916 驱动、校准提取、EasyMesh 组件已编入镜像，但**上游标注测试中、FTTR 下行 mini-OLT 未适配，本仓库未实机验证**
 - `CONFIG_PACKAGE_luci-theme-myos-new=y`（r12 无 Wi-Fi 主题 + no-wireless 补丁）
 - `CONFIG_PACKAGE_luci-theme-vantage=y`、`CONFIG_PACKAGE_luci-app-vantage=y`（Vantage 1.5.1，主题 + Dashboard）
 - `CONFIG_PACKAGE_luci-i18n-vantage-theme-zh-cn=y`、`CONFIG_PACKAGE_luci-i18n-vantage-zh-cn=y`（Vantage 中文语言包）
@@ -161,7 +175,7 @@ zwrt-f7005mv3-openclash-myos-<版本>-initramfs.itb
 - `99-zz-zte-flow-offload`（v4.7）：保留配置升级可能沿用旧 `/etc/config/firewall` 的 `flow_offloading=0`、`flow_offloading_hw=0`。首次启动且没有 `luci.main.zte_flow_offload_default` 标记时把两项设为 `1`；标记保存后不再覆盖用户之后的手动开关。旧配置升级后无需重新刷机或手动改 UCI，NPU 即可接管直连转发
 - 2.5G 口协商 2500 Mbps 但直连测速约 800 Mbps：先查上述两个 offload 开关和 `/proc/net/nf_flowtable_summary`。OpenClash 代理流量会重定向到用户态 `:7892`，不经过 flowtable，不能用 NPU offload 加速；国内直连放行流量可以。完整排查见 `docs/NETWORK-PERFORMANCE.md`
 - 天气城市由用户在左下角天气卡片手动搜索选择（内置中国行政区数据，精确到区县）；保存到 `luci.main.weather_city/region/district/adcode/lat/lon`。旧的 city-level 记录没有 `weather_district`，会被忽略并提示重新选择；天气数值由 Open-Meteo 提供
-- Vantage Dashboard 占用 `/admin/dashboard`（菜单覆盖），MYOS 首页仍是 `/admin/myos`，且 v4.4 起在 Vantage 侧栏“首页”中以 Vantage 外壳渲染；无 Wi-Fi 的 F7015TV3 / F7005MV3 上 `luci.vantage wireless` 返回空对象，面板走 wired-only 降级
+- Vantage Dashboard 占用 `/admin/dashboard`（菜单覆盖），MYOS 首页仍是 `/admin/myos`，且 v4.4 起在 Vantage 侧栏“首页”中以 Vantage 外壳渲染；无 Wi-Fi 的 F7015TV3 / F7005MV3 上 `luci.vantage wireless` 返回空对象，面板走 wired-only 降级；F7615UV3b 带 Wi-Fi，不强制降级
 - 光功率偏移 (`pon.main.ddm_rx_offset` / `ddm_tx_offset`) 不改链路，只改读数；F7015TV3 本机 OEM 补偿关闭的情况见 `docs/OPTICAL.md`
 - 镜像内置 `/etc/sqm-npu/oaf.db`（见 `oaf/README.md`；重新生成用 `tools/convert_oaf.py` + ZWRT 的 `compile-oaf-db.py`）
 - `CONFIG_PACKAGE_luci-app-openclash=y`（会自动拉起 `ruby`、`ruby-yaml`、`dnsmasq-full`、`bash`、`curl`、`unzip`、`kmod-npu-tun`(PROVIDES kmod-tun) 等）
@@ -183,8 +197,10 @@ zwrt-f7005mv3-openclash-myos-<版本>-initramfs.itb
 | `feeds/packages/rust [host]` 长时间卡住 / `rustc-1.96.0-src.tar.xz` 下不动 | ① ruby YJIT 拉入 rust；② 大文件下载被 curl 限时打断 | 关 YJIT；大文件用不限时的 `/usr/bin/curl` 手工下到 `dl/` 并核对 `PKG_HASH` |
 | `make download` 卡死 | 某些源零速率，curl 只有 connect-timeout | curl 垫片加 `--max-time`/`--speed-limit`，并设 `DOWNLOAD_MIRROR=https://sources.cdn.openwrt.org` |
 | 两个 `make -j8` 同时跑 | 前一次失败后的子任务还在跑 | 杀干净旧进程树再重跑 |
-| 切换目标型号后 kernel 重新解包编译 | `DEVICE_zte_f7015tv3` / `DEVICE_zte_f7005mv3` 的配置和 DTS 变化导致 `target/linux` 重编 | 正常现象；等待完成并核对最终产物文件名包含正确型号，避免误发成另一个型号 |
-| 两个型号的发布号不一致 | 分别打了不同标签或只改了一个仓库的文件名 | 两个型号共用同一个发布版本号和 Release；版本只体现在标签/文件名，固件内保持上游默认 `ZWRT 25.12-SNAPSHOT 1` |
+| 切换目标型号后 kernel 重新解包编译 | `DEVICE_zte_f7015tv3` / `DEVICE_zte_f7005mv3` / `DEVICE_zte_f7615uv3b` 的配置和 DTS 变化导致 `target/linux` 重编 | 正常现象；等待完成并核对最终产物文件名包含正确型号，避免误发成另一个型号 |
+| 三个型号的发布号不一致 | 分别打了不同标签或只改了一个仓库的文件名 | 三个型号共用同一个发布版本号和 Release；版本只体现在标签/文件名，固件内保持上游默认 `ZWRT 25.12-SNAPSHOT 1` |
+| F7615UV3b 首次带无线编译时下载量变大 | 需要 `mt7916-firmware`、`prplmesh` 等新源码包 | 预留磁盘与时间，先 `make download -j8` 再编译；只在 `dl/` 缺包时才会下载 |
+| 把 F7615UV3b 当成无 Wi-Fi 机型 | 误把 `f7615uv3b` 加入 `0002` 的 no-wireless 名单，或没启用无线包 | 不加入名单；确认 `.config` 里 `CONFIG_PACKAGE_kmod-mt7915e=y` 等无线包存在，镜像内 `ls /sys/class/ieee80211` 应有无线设备（实机） |
 | `defunct` 进程导致 make 卡住 | 僵尸进程耗尽 jobserver token | 重启容器 |
 | `no rule` / `tmp` permission denied | 清理 `tmp` 后 `/build` 所有者变了 | `chown -R builder:builder /build` |
 | `sysupgrade` 接受了 `initramfs.itb`，重启后内核 panic | `nand_do_flash_file()` 把原始 FIT 当作 kernel-only 升级，创建 UBI `kernel` 卷并删除 `rootfs` | v4.2 的 `platform_check_image` 已拒绝 raw FIT；旧版本救砖见对应机型排错文档（F7015TV3：`docs/TROUBLESHOOTING.md`；F7005MV3：`docs/f7005mv3/TROUBLESHOOTING.md`）第 8 节 |
@@ -204,7 +220,7 @@ zwrt-f7005mv3-openclash-myos-<版本>-initramfs.itb
 
 ## 备注
 
-- 两份 `.config` 对应的 `0001` 补丁都已让各自机型的 u-boot 分区可写，便于在内存版里改 U-Boot env。
+- 三份 `.config` 对应的 `0001` 补丁都已让各自机型的 u-boot 分区可写，便于在内存版里改 U-Boot env。
 - 编译产物里 `luci-app-openclash` 只有界面与脚本，**Clash 内核不在固件里**，需要首次运行时在线下载。
-- `initramfs.itb` 约 24 MB > kernel 槽 16 MB，只能 TFTP 引导进内存。F7015TV3 原厂免拆流程要用的 `kinit` 引导请用 15.5 MB 的旧内存版（见 `docs/NO-SERIAL.md`）；F7005MV3 原厂首次刷入见 `docs/f7005mv3/FLASH-TTL.md`。
+- `initramfs.itb` 约 24 MB（F7615UV3b 带无线包，约 29 MB）> kernel 槽 16 MB，只能 TFTP 引导进内存。F7015TV3 原厂免拆流程要用的 `kinit` 引导请用 15.5 MB 的旧内存版（见 `docs/NO-SERIAL.md`）；F7005MV3 原厂首次刷入见 `docs/f7005mv3/FLASH-TTL.md`；F7615UV3b 原厂首次刷入见 `docs/f7615uv3b/FLASH-TTL.md`。
 - **不要用 `sysupgrade` 刷 `initramfs.itb`**：只能刷 `…-sysupgrade.bin`。v4.2 起原始 FIT/initramfs 会被升级校验拒绝。

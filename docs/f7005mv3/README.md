@@ -13,7 +13,7 @@ F7005MV3（中兴 ZXHN F7005MV3，中国移动 10G PON 光猫，无 Wi-Fi，双 
 | 无 Wi-Fi 名单 | 共享 `patches/0002-myos-no-wireless.patch`，已包含 `f7005mv3` |
 | 发布文件名 | `zwrt-f7005mv3-openclash-myos-<版本>-sysupgrade.bin`、`…-initramfs.itb` |
 
-两个型号共用同一批功能补丁和同一版本号；构建时分别使用各自的 `.config` 和产物名，具体见 [docs/BUILD.md](../BUILD.md)。
+三个型号（F7015TV3 / F7005MV3 / F7615UV3b）共用同一批功能补丁和同一版本号；构建时分别使用各自的 `.config` 和产物名，具体见 [编译说明](../BUILD.md)。带 Wi-Fi 的 F7615UV3b 见 [../f7615uv3b/README.md](../f7615uv3b/README.md)。
 
 ## 硬件与分区
 
@@ -50,7 +50,7 @@ LuCI → 系统 → 备份/固件升级，选择 `zwrt-f7005mv3-openclash-myos-<
 
 - [FLASH-TTL.md](FLASH-TTL.md)：TTL + TFTP 首次刷机、分区环境变量与回退
 - [TROUBLESHOOTING.md](TROUBLESHOOTING.md)：启动、主题、刷机与常见问题
-- [编译说明](../BUILD.md)：两个型号的完整编译步骤
+- [编译说明](../BUILD.md)：三个型号的完整编译步骤
 - [仓库根 README](../../README.md)：功能、下载、版本记录与致谢
 
 ## 来源记录

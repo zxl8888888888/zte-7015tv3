@@ -1,0 +1,15 @@
+--- a/target/linux/zte/files/arch/arm64/boot/dts/zte/zx279133-zte-f7615uv3b.dts
++++ b/target/linux/zte/files/arch/arm64/boot/dts/zte/zx279133-zte-f7615uv3b.dts
+@@ -229,10 +229,11 @@
+ 			#address-cells = <1>;
+ 			#size-cells = <1>;
+ 
++			/* ZWRT-MOS: keep u-boot writable so U-Boot env can be updated from
++			 * the RAM boot image (same policy as the other ZTE firmware). */
+ 			partition@0 {
+ 				label = "u-boot";
+ 				reg = <0x00000000 0x00300000>;
+-				read-only;
+ 			};
+ 
+ 			partition@300000 {
