@@ -1,8 +1,0 @@
-#!/bin/sh
-# Record the theme selected before package theme defaults run. On a new
-# rootfs the Design/Bootstrap default scripts may overwrite mediaurlbase;
-# 99-zz-myos-theme restores the administrator's choice afterwards.
-[ -d /www/luci-static/myos-new ] || exit 0
-current="$(uci -q get luci.main.mediaurlbase)"
-[ -n "$current" ] && printf '%s\n' "$current" > /tmp/myos-theme-before
-exit 0

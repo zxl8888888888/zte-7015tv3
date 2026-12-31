@@ -114,7 +114,7 @@ ZX279133 的移植只有 F7615MV30 一版；F7005MV3 那套按自己的分区表
    bootm 0x88000000#config-1
    ```
 
-   TFTP 服务端配置见 `docs/FLASH-TTL.md`。如果已经能从 ssh 进入内存系统，直接跳过这一步。
+   TFTP 服务端配置见 `FLASH-TTL.md`。如果已经能从 ssh 进入内存系统，直接跳过这一步。
 
 2. 在 RAM 系统里确认 UBI 卷名：
 
@@ -147,4 +147,4 @@ ZX279133 的移植只有 F7615MV30 一版；F7005MV3 那套按自己的分区表
 ### 以后怎么刷
 
 - 正式固件只用 `…-sysupgrade.bin`；`…-initramfs.itb` 只用于 TFTP/U-Boot 引导到内存，**绝不能**用 LuCI / `sysupgrade` 刷写。
-- 本固件（继承自 zte-7015tv3 v4.2）会在升级校验阶段拒绝 raw FIT / initramfs。
+- 本固件（与 F7015TV3 共用 v4.2 起的升级保护）会在升级校验阶段拒绝 raw FIT / initramfs。

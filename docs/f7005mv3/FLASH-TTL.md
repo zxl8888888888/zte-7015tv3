@@ -113,7 +113,7 @@ reset
 > [!WARNING]
 > **回退原厂说明**：249 MiB 方案回收了原厂 `wlan`、`usercfg`、`middle`、`kernel1`、`kernel2`、`osgi1`、`osgi2`、`plugin_data` 空间，因此刷入后不可直接执行 `zxboot` 切回原厂系统；如需还原原厂，必须恢复事先备份的完整闪存镜像并执行 `setenv bootcmd zxboot && saveenv`。
 
-> 注：本固件把 DTS 里的 `u-boot` 分区设为可写（`patches/0001-f7005mv3-u-boot-writable.patch`，与 zte-7015tv3 固件一致），用于在内存版里更新 U-Boot 环境变量；**这不会自动改写任何分区，正常刷机流程不需要也不应该手动擦写 `mtd0`/`mtd1`/`mtd2`**。
+> 注：本固件把 DTS 里的 `u-boot` 分区设为可写（`patches/0001-f7005mv3-u-boot-writable.patch`，与 F7015TV3 固件一致），用于在内存版里更新 U-Boot 环境变量；**这不会自动改写任何分区，正常刷机流程不需要也不应该手动擦写 `mtd0`/`mtd1`/`mtd2`**。
 
 ---
 

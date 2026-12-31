@@ -1,7 +1,7 @@
 # 编译说明
 
 本仓库不包含完整的 OpenWrt 源码树，只包含「相对上游的改动 + 完整 .config + 自制工具」。
-按下面步骤即可复现。
+按下面步骤即可复现 **F7015TV3** 和 **F7005MV3** 两个型号；两个型号使用同一套源码、功能补丁和数据，各自使用对应的 `.config`、机型 DTS 补丁和发布文件名。
 
 ## 环境
 
@@ -12,16 +12,19 @@
 ## 步骤
 
 ```bash
-# 1. 上游源码（分支 next，2026-12-28 时为 770b9f0c）
-git clone --depth 1 -b next https://github.com/fxfall/ZWRT.git
+# 1. 上游源码（固定 2026-12-28 的 770b9f0c；两个型号共用同一基线）
+git clone https://github.com/fxfall/ZWRT.git
 cd ZWRT
+git checkout 770b9f0ccf82e83901a3110f8c9611e4d631b44c
 
 # 2. feeds
 ./scripts/feeds update -a && ./scripts/feeds install -a
 
 # 3. 加入包
 #    主题：an7581-Mos 仓库的 luci-theme-myos-new（r12，无 Wi-Fi 版）
-git clone --depth 1 https://github.com/zxl8888888888/an7581-Mos.git /tmp/mos
+#    固定到 fw-20261227-095604-37 标签：0002/0004/0005/0008–0013/0015/0016 是按 r12 制作的
+git clone --depth 1 --branch fw-20261227-095604-37 \
+    https://github.com/zxl8888888888/an7581-Mos.git /tmp/mos
 mkdir -p package/myos && cp -r /tmp/mos/package/luci-theme-myos-new package/myos/
 
 #    Vantage 1.5.1：主题 + Dashboard（luci-app-vantage）
@@ -33,9 +36,11 @@ cp -r /tmp/vantage/luci-theme-vantage /tmp/vantage/luci-app-vantage package/vant
 git clone --depth 1 https://github.com/vernesong/OpenClash.git /tmp/openclash
 mkdir -p package/openclash && cp -r /tmp/openclash/luci-app-openclash package/openclash/
 
-# 4. 打补丁 / 加 uci-defaults
+# 4. 打补丁 / 加 uci-defaults / 数据
 #    a) u-boot 分区可写（否则内存版里改不了 U-Boot env）
+#       两个型号各有一份 DTS 补丁，两个都要应用到同一源码树
 patch -p1 < patches/0001-f7015tv3-u-boot-writable.patch
+patch -p1 < patches/0001-f7005mv3-u-boot-writable.patch
 #    b) 首次启动开 DHCP / 默认切 MYOS 主题（注意排序要在 99-zx279133-theme 之后）
 install -m755 patches/uci-defaults/99-zte-onu-dhcp \
       target/linux/zte/base-files/etc/uci-defaults/
@@ -43,7 +48,7 @@ install -m755 patches/uci-defaults/20-zz-myos-theme-save \
       target/linux/zte/base-files/etc/uci-defaults/
 install -m755 patches/uci-defaults/99-zz-myos-theme \
       target/linux/zte/base-files/etc/uci-defaults/
-#    c) 主题：无 Wi-Fi 型号不采集 wireless/iwinfo（模型名单 + /sys/class/ieee80211 兜底）
+#    c) 主题：无 Wi-Fi 型号（含 f7005mv3）不采集 wireless/iwinfo（模型名单 + /sys/class/ieee80211 兜底）
 (cd package/myos/luci-theme-myos-new && patch -p1 < ../../../patches/0002-myos-no-wireless.patch)
 #    c2) v4.3：手动城市天气（移除 IP 自动定位）与主题列表去重（Mos + Vantage）
 (cd package/myos/luci-theme-myos-new && \
@@ -98,22 +103,44 @@ install -D -m644 weather/china_admin_divisions.json \
 install -D -m644 weather/LICENSE \
       target/linux/zte/base-files/etc/myos-weather/LICENSE
 
-# 5. 配置
+# 5. 配置 + 编译（两个型号分别构建；推荐两个独立构建树）
+# --- F7015TV3 ---
 cp config/zwrt-f7015tv3-openclash-myos.config .config
-printf '1\n' > version          # 没有 .git 时版本号会变成 ~unknown，apk 拒绝
+printf '1\n' > version          # 必须为数字，避免 ~unknown 或非数字 REVISION
 make defconfig
-
-# 6. 编译
 make download -j8
+make -j8
+# --- F7005MV3 ---
+# 推荐在另一份干净构建树中执行；如复用同一棵树，切换 .config 后重新 make defconfig，
+# 并确认目标配置已变为 DEVICE_zte_f7005mv3 后再编译
+cp config/zwrt-f7005mv3-openclash-myos.config .config
+make defconfig
 make -j8
 ```
 
 产物在 `bin/targets/zte/zx279133/`：
-`zwrt-zte-zx279133-zte_f7015tv3-initramfs.itb` 与
-`zwrt-zte-zx279133-zte_f7015tv3-squashfs-sysupgrade.bin`。
+
+- F7015TV3：`zwrt-zte-zx279133-zte_f7015tv3-squashfs-sysupgrade.bin`、`zwrt-zte-zx279133-zte_f7015tv3-initramfs.itb`
+- F7005MV3：`zwrt-zte-zx279133-zte_f7005mv3-squashfs-sysupgrade.bin`、`zwrt-zte-zx279133-zte_f7005mv3-initramfs.itb`
+
+发布到 GitHub Release 时重命名，两个型号使用同一版本号：
+
+```text
+zwrt-f7015tv3-openclash-myos-<版本>-sysupgrade.bin
+zwrt-f7015tv3-openclash-myos-<版本>-initramfs.itb
+zwrt-f7005mv3-openclash-myos-<版本>-sysupgrade.bin
+zwrt-f7005mv3-openclash-myos-<版本>-initramfs.itb
+```
+
+两个型号的 `.config` 只有目标设备段落不同（`DEVICE_zte_f7015tv3` / `DEVICE_zte_f7005mv3`）；推荐为每个型号保留独立构建树/容器。仅切换 `.config` 后重新编译也可以，但务必核对最终产物型号。
 
 ## 配置要点（v4.9）
 
+- 两套 `.config`：`config/zwrt-f7015tv3-openclash-myos.config`（`CONFIG_TARGET_PROFILE="DEVICE_zte_f7015tv3"`）和 `config/zwrt-f7005mv3-openclash-myos.config`（`CONFIG_TARGET_PROFILE="DEVICE_zte_f7005mv3"`）；两者只有目标设备段落不同，其余版本与包配置一致
+- `patches/0001-f7015tv3-u-boot-writable.patch` + `patches/0001-f7005mv3-u-boot-writable.patch`：分别去掉各自机型 DTS 的 `u-boot` `read-only`；同一源码树需要同时应用两份补丁
+- `patches/0002-myos-no-wireless.patch`：无 Wi-Fi 名单包含 `f7015tv3` / `f7005tv3` / `f7015uv3b` / `f7005mv3`，并保留 `/sys/class/ieee80211` 兜底
+- 两个型号发布版本同步：不修改 `include/version.mk`，固件内保持上游默认 `ZWRT 25.12-SNAPSHOT 1`；版本号只用于 Release 标签和文件名。`version` 文件必须保持数字 `1`（apk 版本约束）
+- F7005MV3 双 USB（1× USB 3.0 + 1× USB 2.0）；镜像带 `kmod-usb-storage` / `kmod-usb-storage-uas` / `kmod-usb-ledtrig-usbport`
 - `CONFIG_PACKAGE_luci-theme-myos-new=y`（r12 无 Wi-Fi 主题 + no-wireless 补丁）
 - `CONFIG_PACKAGE_luci-theme-vantage=y`、`CONFIG_PACKAGE_luci-app-vantage=y`（Vantage 1.5.1，主题 + Dashboard）
 - `CONFIG_PACKAGE_luci-i18n-vantage-theme-zh-cn=y`、`CONFIG_PACKAGE_luci-i18n-vantage-zh-cn=y`（Vantage 中文语言包）
@@ -133,9 +160,9 @@ make -j8
 - `weather/`：内置 `china_admin_divisions.json`（34 省级 / 365 地级 / 2907 县级，3306 条，MIT，来自 gonghuaze999-design/china-admin-divisions）；只把 `level=district` 的记录用于天气搜索；同时安装 `LICENSE`，说明见 `weather/README.md`
 - `99-zz-zte-flow-offload`（v4.7）：保留配置升级可能沿用旧 `/etc/config/firewall` 的 `flow_offloading=0`、`flow_offloading_hw=0`。首次启动且没有 `luci.main.zte_flow_offload_default` 标记时把两项设为 `1`；标记保存后不再覆盖用户之后的手动开关。旧配置升级后无需重新刷机或手动改 UCI，NPU 即可接管直连转发
 - 2.5G 口协商 2500 Mbps 但直连测速约 800 Mbps：先查上述两个 offload 开关和 `/proc/net/nf_flowtable_summary`。OpenClash 代理流量会重定向到用户态 `:7892`，不经过 flowtable，不能用 NPU offload 加速；国内直连放行流量可以。完整排查见 `docs/NETWORK-PERFORMANCE.md`
-- 天气城市由用户在左下角天气卡片搜索选择（Open-Meteo Geocoding），坐标保存在 `luci.main.weather_city/region/country/lat/lon`；无自动定位，所以未选择城市时显示“选择城市”
-- Vantage Dashboard 占用 `/admin/dashboard`（菜单覆盖），MYOS 首页仍是 `/admin/myos`，且 v4.4 起在 Vantage 侧栏“首页”中以 Vantage 外壳渲染；无 Wi-Fi 的 F7015TV3 上 `luci.vantage wireless` 返回空对象，面板走 wired-only 降级
-- 光功率偏移 (`pon.main.ddm_rx_offset` / `ddm_tx_offset`) 不改链路，只改读数；本机 OEM 补偿关闭的情况见 `docs/OPTICAL.md`
+- 天气城市由用户在左下角天气卡片手动搜索选择（内置中国行政区数据，精确到区县）；保存到 `luci.main.weather_city/region/district/adcode/lat/lon`。旧的 city-level 记录没有 `weather_district`，会被忽略并提示重新选择；天气数值由 Open-Meteo 提供
+- Vantage Dashboard 占用 `/admin/dashboard`（菜单覆盖），MYOS 首页仍是 `/admin/myos`，且 v4.4 起在 Vantage 侧栏“首页”中以 Vantage 外壳渲染；无 Wi-Fi 的 F7015TV3 / F7005MV3 上 `luci.vantage wireless` 返回空对象，面板走 wired-only 降级
+- 光功率偏移 (`pon.main.ddm_rx_offset` / `ddm_tx_offset`) 不改链路，只改读数；F7015TV3 本机 OEM 补偿关闭的情况见 `docs/OPTICAL.md`
 - 镜像内置 `/etc/sqm-npu/oaf.db`（见 `oaf/README.md`；重新生成用 `tools/convert_oaf.py` + ZWRT 的 `compile-oaf-db.py`）
 - `CONFIG_PACKAGE_luci-app-openclash=y`（会自动拉起 `ruby`、`ruby-yaml`、`dnsmasq-full`、`bash`、`curl`、`unzip`、`kmod-npu-tun`(PROVIDES kmod-tun) 等）
 - `CONFIG_PACKAGE_miniupnpd-nftables=y`（UPnP IGD + PCP/NAT-PMP，自动拉起 `libcap-ng` / `libuuid`；与 fw4/nftables 集成）
@@ -156,9 +183,11 @@ make -j8
 | `feeds/packages/rust [host]` 长时间卡住 / `rustc-1.96.0-src.tar.xz` 下不动 | ① ruby YJIT 拉入 rust；② 大文件下载被 curl 限时打断 | 关 YJIT；大文件用不限时的 `/usr/bin/curl` 手工下到 `dl/` 并核对 `PKG_HASH` |
 | `make download` 卡死 | 某些源零速率，curl 只有 connect-timeout | curl 垫片加 `--max-time`/`--speed-limit`，并设 `DOWNLOAD_MIRROR=https://sources.cdn.openwrt.org` |
 | 两个 `make -j8` 同时跑 | 前一次失败后的子任务还在跑 | 杀干净旧进程树再重跑 |
+| 切换目标型号后 kernel 重新解包编译 | `DEVICE_zte_f7015tv3` / `DEVICE_zte_f7005mv3` 的配置和 DTS 变化导致 `target/linux` 重编 | 正常现象；等待完成并核对最终产物文件名包含正确型号，避免误发成另一个型号 |
+| 两个型号的发布号不一致 | 分别打了不同标签或只改了一个仓库的文件名 | 两个型号共用同一个发布版本号和 Release；版本只体现在标签/文件名，固件内保持上游默认 `ZWRT 25.12-SNAPSHOT 1` |
 | `defunct` 进程导致 make 卡住 | 僵尸进程耗尽 jobserver token | 重启容器 |
 | `no rule` / `tmp` permission denied | 清理 `tmp` 后 `/build` 所有者变了 | `chown -R builder:builder /build` |
-| `sysupgrade` 接受了 `initramfs.itb`，重启后内核 panic | `nand_do_flash_file()` 把原始 FIT 当作 kernel-only 升级，创建 UBI `kernel` 卷并删除 `rootfs` | v4.2 的 `platform_check_image` 已拒绝 raw FIT；旧版本救砖见 `docs/TROUBLESHOOTING.md` 第 8 节 |
+| `sysupgrade` 接受了 `initramfs.itb`，重启后内核 panic | `nand_do_flash_file()` 把原始 FIT 当作 kernel-only 升级，创建 UBI `kernel` 卷并删除 `rootfs` | v4.2 的 `platform_check_image` 已拒绝 raw FIT；旧版本救砖见对应机型排错文档（F7015TV3：`docs/TROUBLESHOOTING.md`；F7005MV3：`docs/f7005mv3/TROUBLESHOOTING.md`）第 8 节 |
 | 升级后主题列表出现两个 Mos（`Mos`、`MYOS_NEW`） | 主题包的 `99-myos-new` 注册 `Mos`，旧的 `99-zz-myos-theme` 又注册 `MYOS_NEW`，二者指向同一份 `myos-new` | v4.3 的 `0005` 删除 `MYOS_NEW`；v4.4 的 `99-zz-myos-theme` 只保留唯一的 `Mos`（marker `myos-v4`） |
 | 保留配置升级后默认主题被改回 `design` | 新 rootfs 上没有 `Design` 条目时，`30_luci-theme-design` 会把 `mediaurlbase` 写成 `/luci-static/design`；`30_luci-theme-bootstrap` 也可能重置。v4.3 的旧 `99-zz` 在 marker 仍为 `myos-v3` 时提前退出 | v4.4 的 `99-zz-myos-theme` **不再按 marker 跳过**：先由 `20-zz-myos-theme-save` 在 30_* 前保存，再在 98/99 后恢复；只允许 `/luci-static/myos-new` 或 `/luci-static/vantage` |
 | 安装 Vantage 后默认主题被切到 Vantage | 上游 `30_luci-theme-vantage` 在新装且条目不存在时设置 `luci.main.mediaurlbase=/luci-static/vantage` | 使用 `0006` 补丁后的注册脚本；只 `set luci.themes.Vantage`，不写 `mediaurlbase` |
@@ -175,7 +204,7 @@ make -j8
 
 ## 备注
 
-- 本仓库的 `.config` 里 u-boot 分区是可写的（`0001` 补丁）。这为了能在内存版里改 U-Boot env。
+- 两份 `.config` 对应的 `0001` 补丁都已让各自机型的 u-boot 分区可写，便于在内存版里改 U-Boot env。
 - 编译产物里 `luci-app-openclash` 只有界面与脚本，**Clash 内核不在固件里**，需要首次运行时在线下载。
-- `initramfs.itb` 24 MB > kernel 槽 16 MB，只能 TFTP 引导进内存；原厂免拆流程要用的 `kinit` 引导请用 15.5 MB 的旧内存版（见 `docs/NO-SERIAL.md`）。
+- `initramfs.itb` 约 24 MB > kernel 槽 16 MB，只能 TFTP 引导进内存。F7015TV3 原厂免拆流程要用的 `kinit` 引导请用 15.5 MB 的旧内存版（见 `docs/NO-SERIAL.md`）；F7005MV3 原厂首次刷入见 `docs/f7005mv3/FLASH-TTL.md`。
 - **不要用 `sysupgrade` 刷 `initramfs.itb`**：只能刷 `…-sysupgrade.bin`。v4.2 起原始 FIT/initramfs 会被升级校验拒绝。

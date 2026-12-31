@@ -1,5 +1,7 @@
 # 光功率偏弱排查记录
 
+> 本文记录的是 F7015TV3 的排查结果；F7005MV3 的硬件差异见 [f7005mv3/README.md](f7005mv3/README.md)。
+
 适用：ZTE ZXHN F7015TV3（GN28L97 BOSA，XG-PON）。记录时间：2026-12-29，固件 v4.4。
 
 ## 本次结论

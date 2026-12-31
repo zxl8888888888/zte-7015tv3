@@ -1,5 +1,7 @@
 # 排错记录（实测）
 
+> 本文主要记录 F7015TV3 及同平台的实测；F7005MV3 对应的机型与刷机排错见 [f7005mv3/TROUBLESHOOTING.md](f7005mv3/TROUBLESHOOTING.md)。
+
 ## 1. DHCP 拿不到地址
 
 **现象**：刷完 ZWRT 后电脑设 DHCP 一直 169.254.x.x。
