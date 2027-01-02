@@ -34,11 +34,17 @@ F7005MV3（中兴 ZXHN F7005MV3，中国移动 10G PON 光猫，无 Wi-Fi，双 
 
 LuCI → 系统 → 备份/固件升级，选择 `zwrt-f7005mv3-openclash-myos-<版本>-sysupgrade.bin`，建议保留配置。覆盖安装前请确认设备已是 249 MiB 分区布局（`16 MiB kernel @ 0x700000 + 233 MiB ubi @ 0x1700000`）。
 
-> **旧分区版（`8M + 145M @ 0x6700000`）用户必读**：此前刷过旧版小分区的机器，**严禁在旧系统内直接执行 `sysupgrade` 升级到 249 MiB 大分区版本**。必须重新通过 TTL 进入 U-Boot，先引导内存版，再在升级重启时进入 U-Boot 更新并保存大分区环境变量。完整步骤见 [FLASH-TTL.md](FLASH-TTL.md)。
+> **已经是旧分区版（`8M + 145M @ 0x6700000`）的 ZWRT 设备必读**：此前刷过旧版小分区的机器，**严禁在旧系统内直接执行 `sysupgrade` 升级到 249 MiB 大分区版本**。必须重新通过 TTL 进入 U-Boot，先引导内存版，再在升级重启时进入 U-Boot 更新并保存大分区环境变量。完整步骤见 [FLASH-TTL.md](FLASH-TTL.md)。原厂未刷过的设备可直接走下方免拆流程。
 
-### 原厂固件（TTL + TFTP）
+### 原厂固件（免拆优先）
 
-原厂首次刷入步骤见 [FLASH-TTL.md](FLASH-TTL.md)：TTL 打断 U-Boot → TFTP 引导 initramfs → 格式化 UBI 并刷入正式 sysupgrade → 在 U-Boot 保存 249 MiB 分区环境变量。
+原厂 F7005MV3 首次刷入可走免拆流程（webFac **80 端口** → 临时 telnet root → 全分区备份 → bootweb/initramfs/U-Boot env → 内存版 sysupgrade），已在中国移动原厂 `V2.3.0P1T11` / U-Boot `V2.0.0P1N19` 上实机验证。完整步骤、偏移和 U-Boot env 见 [NO-SERIAL.md](NO-SERIAL.md)。
+
+> bootweb 需要在原厂阶段写入 `others` 尾部；刷成 ZWRT 后该分区对 Linux 只读。若原厂 webFac 被封堵，或设备已经处于旧 `8M + 145M` 布局，请用下面的 TTL 兜底流程。
+
+### 原厂固件（TTL + TFTP 兜底）
+
+原厂首次刷入的 TTL 兜底步骤见 [FLASH-TTL.md](FLASH-TTL.md)：TTL 打断 U-Boot → TFTP 引导 initramfs → 格式化 UBI 并刷入正式 sysupgrade → 在 U-Boot 保存 249 MiB 分区环境变量。
 
 ### 升级保护
 
@@ -48,7 +54,8 @@ LuCI → 系统 → 备份/固件升级，选择 `zwrt-f7005mv3-openclash-myos-<
 
 ## 机型相关文档
 
-- [FLASH-TTL.md](FLASH-TTL.md)：TTL + TFTP 首次刷机、分区环境变量与回退
+- [NO-SERIAL.md](NO-SERIAL.md)：原厂免拆刷机（webFac 80 端口、全分区备份、bootweb、内存版 sysupgrade）
+- [FLASH-TTL.md](FLASH-TTL.md)：TTL + TFTP 兜底首次刷机、分区环境变量与回退
 - [TROUBLESHOOTING.md](TROUBLESHOOTING.md)：启动、主题、刷机与常见问题
 - [编译说明](../BUILD.md)：三个型号的完整编译步骤
 - [仓库根 README](../../README.md)：功能、下载、版本记录与致谢

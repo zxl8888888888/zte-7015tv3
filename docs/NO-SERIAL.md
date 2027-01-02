@@ -1,6 +1,6 @@
 # 免拆机刷机（webFac v2 → telnet → env → kernel2 → sysupgrade）
 
-> 本文仅适用于 F7015TV3。F7005MV3 没有免拆 webFac 流程，原厂首次刷入见 [f7005mv3/FLASH-TTL.md](f7005mv3/FLASH-TTL.md)。
+> 本文仅适用于 F7015TV3。F7005MV3 也有免拆流程：见 [f7005mv3/NO-SERIAL.md](f7005mv3/NO-SERIAL.md)（其移动版 webFac 在 80 端口，流程、分区偏移和 bootcmd 与本机不同）。F7005MV3 的 TTL 兜底见 [f7005mv3/FLASH-TTL.md](f7005mv3/FLASH-TTL.md)。
 
 本文件记录的是**实际走通**的路径：原厂固件、不接 TTL、不拆机，最终刷成持久化 ZWRT。
 每一步都有对应的设备侧证据，按顺序做即可。

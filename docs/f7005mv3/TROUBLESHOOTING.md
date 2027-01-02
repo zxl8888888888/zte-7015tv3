@@ -56,8 +56,7 @@ F7005MV3 没有 POTS 电话口，无需处理（同平台 F7015TV3 的 POTS 也�
 
 ## 5. 想装网页版 U-Boot（bootweb）
 
-不支持 ZX279133：`czghzh/ZTE-BootWeb` 只支持 ZX279131/ZX279132；
-ZX279133 的移植只有 F7615MV30 一版；F7005MV3 那套按自己的分区表写 `mtd6`，硬套会写坏分区。
+F7005MV3 有自己独立适配的社区 bootweb：必须在**原厂系统阶段**写入 `others` 尾部 `0x4C0000`，由 U-Boot 加载；详细步骤和进入恢复模式的方法见 [NO-SERIAL.md](NO-SERIAL.md)。不要用 ZX279131/ZX279132 或 F7615MV30 的 bootweb 镜像，分区表不同会写坏 Flash。已经刷成 ZWRT 后 `others` 只读，不能再从 Linux 写标准槽位。
 
 ## 6. 串口 TTL 收不到数据
 
@@ -74,7 +73,7 @@ ZX279133 的移植只有 F7615MV30 一版；F7005MV3 那套按自己的分区表
 | `wget` 在 ZWRT 里 `Operation not permitted` | ujail 沙箱限制；改用 `ssh root@… 'cat > /tmp/f'` 推文件 |
 | busybox tftp 上传卡住 | 服务端从临时端口回 ACK，busybox 只认原端口；用 `tools/tftp_recv2.py`（同端口应答） |
 | tftp 传到一半断 | 关闭 telnet 会话时子进程被杀；保持会话或 `nohup` |
-| `/tmp` 写不下大分区 | 原厂 `/tmp` 只有 35 MB tmpfs；gzip 或分块 |
+| `/tmp` 写不下大分区 | 原厂 F7005MV3 的 `/tmp` 约 15 MB tmpfs（`/upgtempfile` 约 100 MB）；大文件放 `/upgtempfile`，或用 gzip/分块 |
 | `go-bootstrap cannot be installed on linux/arm64` | 本固件不含 nikki/mihomo/yq，不涉及 |
 | `zlib` 004/005 补丁 `Hunk FAILED` | 旧树补丁残留；固定基线 770b9f0c 无此问题 |
 | `dropbear` 旧补丁 0001–0008 失败 | 旧树补丁残留；固定基线 770b9f0c 无此问题 |

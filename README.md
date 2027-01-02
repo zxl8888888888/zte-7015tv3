@@ -8,7 +8,7 @@
 | 机型 | 机型配置 | 机型文档 |
 | :--- | :--- | :--- |
 | F7015TV3 | `config/zwrt-f7015tv3-openclash-myos.config` | 本文的 F7015TV3 部分、[FLASH-TTL](docs/FLASH-TTL.md)、[免拆刷机](docs/NO-SERIAL.md)、[排错](docs/TROUBLESHOOTING.md)、[光功率](docs/OPTICAL.md) |
-| F7005MV3 | `config/zwrt-f7005mv3-openclash-myos.config` | [docs/f7005mv3/README.md](docs/f7005mv3/README.md) |
+| F7005MV3 | `config/zwrt-f7005mv3-openclash-myos.config` | [docs/f7005mv3/README.md](docs/f7005mv3/README.md)、[免拆刷机](docs/f7005mv3/NO-SERIAL.md)、[TTL 兜底](docs/f7005mv3/FLASH-TTL.md) |
 | F7615UV3b | `config/zwrt-f7615uv3b-openclash-myos.config` | [docs/f7615uv3b/README.md](docs/f7615uv3b/README.md)、[TTL 刷机](docs/f7615uv3b/FLASH-TTL.md) |
 
 共用文档：[编译说明](docs/BUILD.md)、[2.5G / NPU offload](docs/NETWORK-PERFORMANCE.md)。
@@ -88,7 +88,7 @@ F7615UV3b initramfs.itb   ec5e843882e771d06725e5f1f253d650adde84bad62d266d8ba067
 | 光口 | GN28L96 / GN28L97 BOSA（XG-PON） |
 | ZWRT 分区 | `u-boot 3M@0`、`others 2M@0x300000`、`parameter tags 2M@0x500000`、`kernel 16M@0x700000`、`ubi 233M@0x1700000` |
 
-> ⚠️ `parameter tags`（2 MiB @ 0x500000）是出厂 SN/MAC/LOID 与光校准数据，**任何情况下都不要擦写**。F7005MV3 的旧分区版（`8M + 145M`）不能直接 sysupgrade 到当前 249 MiB 布局，必须先走 TTL 流程，见 [docs/f7005mv3/FLASH-TTL.md](docs/f7005mv3/FLASH-TTL.md)。
+> ⚠️ `parameter tags`（2 MiB @ 0x500000）是出厂 SN/MAC/LOID 与光校准数据，**任何情况下都不要擦写**。F7005MV3 的旧分区版（`8M + 145M`，已经是 ZWRT 旧布局）不能直接 sysupgrade 到当前 249 MiB 布局，必须先走 TTL 流程，见 [docs/f7005mv3/FLASH-TTL.md](docs/f7005mv3/FLASH-TTL.md)；原厂未刷过的设备可用 D 的免拆流程。
 
 ### F7615UV3b（Wi-Fi 6）
 
@@ -114,7 +114,7 @@ LuCI → 系统 → 备份/固件升级 → 选择对应型号的 `…-v4.9-sysu
 
 > v4.9 会保留 WAN/PPPoE、root 密码、当前主题和 NPU 硬件加速设置；主题迁移脚本会清理重复项并恢复你原来选择的主题。天气旧记录只有城市级，缺少区县字段，升级后左下角会提示重新“选择城市”，手动搜索并选中区县后才显示天气。v4.7 起保留配置升级还会把旧防火墙配置一次性迁移到 `flow_offloading=1` / `flow_offloading_hw=1`，让 NPU 接管直连转发。只有想彻底重置时才取消“保留配置”。
 >
-> F7005MV3 覆盖安装前请确认设备已是 249 MiB 分区布局（`16 MiB kernel @ 0x700000 + 233 MiB ubi @ 0x1700000`）；旧分区版不能直接 sysupgrade，必须先走下方 F7005MV3 的 TTL 流程。
+> F7005MV3 覆盖安装前请确认设备已是 249 MiB 分区布局（`16 MiB kernel @ 0x700000 + 233 MiB ubi @ 0x1700000`）；已经刷成旧分区版的设备不能直接 sysupgrade，必须先走下方 TTL 兜底流程。原厂未刷过的 F7005MV3 不受此限，可走 D 的免拆流程。
 >
 > F7615UV3b 覆盖安装前请确认设备已是 `16 MiB kernel @ 0x1700000 + 216 MiB ubi @ 0x2700000` 布局，且安装的是对应 F7615UV3b 的镜像；**不要把它刷到 F7015TV3 / F7005MV3**。
 
@@ -131,11 +131,28 @@ LuCI → 系统 → 备份/固件升级 → 选择对应型号的 `…-v4.9-sysu
 
 完整步骤见 [docs/FLASH-TTL.md](docs/FLASH-TTL.md)。
 
-### D. F7005MV3 原厂固件（TTL + TFTP）
+### D. F7005MV3 原厂固件（免拆刷机；TTL 仅作兜底）
 
-F7005MV3 原厂固件首次刷入需要 TTL 打断 U-Boot、TFTP 引导内存版、再刷持久化包并修改保存 249 MiB 分区环境变量；完整步骤见 [docs/f7005mv3/FLASH-TTL.md](docs/f7005mv3/FLASH-TTL.md)。F7005MV3 没有免拆 webFac 流程。
+**已实机验证**：原厂 F7005MV3（中国移动，`V2.3.0P1T11` / U-Boot `V2.0.0P1N19`）。完整步骤、备份命令、bootweb 与 U-Boot env 写法、回收红线见 [docs/f7005mv3/NO-SERIAL.md](docs/f7005mv3/NO-SERIAL.md)。
 
-> ⚠️ **旧分区版（`8M + 145M @ 0x6700000`）用户必读**：此前刷过旧版小分区的机器，**严禁在旧系统内直接执行 `sysupgrade` 升级到当前 249 MiB 大分区版本**！必须重新接入 TTL 进入 U-Boot，先通过 `initramfs.itb` 刷入新版固件，再在升级重启时进入 U-Boot 更新并保存 249 MiB 分区环境变量。
+流程概要：
+
+1. 原厂 Web 用 `CMCCAdmin` + 超级管理员密码登录，核对型号、SN、软件/BOOT 版本。
+2. 用 `zteOnu` 打开临时 telnet。**中国移动版 webFac 在 80 端口**（8080 端口实测只返回 `no_cmd_match`）：
+   `./zteonu -i 192.168.1.1 --port 80 --iface <直连网卡> -u CMCCAdmin -p '<超级密码>'`
+   临时账号会过期，失效就重跑；不需要重启设备。
+3. 通过临时 telnet root **先备份**：`mtd1`–`mtd11` 是完整 256 MiB Flash，建议连 `mtd12`/`mtd13` 一起备份到以 SN 命名的新文件夹，并核对 MD5/SHA256。原厂 `/tmp` 只有 15 MB，临时镜像请放 `/upgtempfile`（100 MB）。
+4. 把 v4.9 的 `initramfs.itb` 填充到 `0x17c0000` 后写入空闲的原厂 kernel 槽（实测从 rootfs1 启动时为 kernel2 / mtd8 @0；从 rootfs2 启动时改用 kernel1 并相应修改 bootcmd 地址）。可同时把 bootweb 写到原厂 `others` 尾部 `0x4C0000`。
+5. 在原厂 U-Boot env（u-boot 分区偏移 `0x280000`、128 KiB）上修改 `bootcmd`、`bootweb`、`initrd_high` 和 `mtdparts`，重算 CRC32 后写回并回读校验。完整 `bootcmd`、`mtdparts` 和 CRC 说明见详细文档。
+6. 重启进入内存版 ZWRT，上传并校验 v4.9 `…-sysupgrade.bin`，执行 `ubidetach -m 4; ubiformat /dev/mtd4 -y; sysupgrade -n /tmp/…-sysupgrade.bin`。
+7. 重启进入正式 ZWRT；尽快设置 root 密码。
+
+> ⚠️ 免拆流程会改 U-Boot 环境变量和原厂分区，**先备份、准备 TTL 兜底**。若原厂版本的 webFac 被封堵，或设备已经处于旧 `8M + 145M` 布局，使用 [docs/f7005mv3/FLASH-TTL.md](docs/f7005mv3/FLASH-TTL.md) 的 TTL 流程。
+> bootweb 必须在原厂阶段写入 `others` 尾部；刷成 ZWRT 后内核 DTS 会把 `others` 标为只读，不能再从 Linux 写标准 bootweb 槽。已经刷成 ZWRT 后才补装 bootweb 的变通做法见详细文档附录。
+
+> bootweb 安装后：电脑网卡设为 `192.168.9.2/24`，光猫上电时按住 Reset 约 3~4 秒，访问 `http://192.168.9.1`，上传 `…-v4.9-sysupgrade.bin` 即可网页恢复。需要实际按键，详见详细文档。
+
+> ⚠️ **已经是旧分区版（`8M + 145M @ 0x6700000`）的 ZWRT 设备必读**：此前刷过旧版小分区的机器，**严禁在旧系统内直接执行 `sysupgrade` 升级到当前 249 MiB 大分区版本**！必须重新接入 TTL 进入 U-Boot，先通过 `initramfs.itb` 刷入新版固件，再在升级重启时进入 U-Boot 更新并保存 249 MiB 分区环境变量。
 
 ### E. F7615UV3b 原厂固件（TTL + TFTP，测试中 / 未实机验证）
 
@@ -146,6 +163,7 @@ F7615UV3b 首次刷入同样需要 TTL + TFTP：先备份只读分区，再 TFTP
 ## 版本记录
 
 - **v4.9**（2026-12-30；F7005MV3 于 2026-12-31 同步加入）
+  - **文档更新（2027-01-02）**：新增 F7005MV3 原厂免拆刷机说明 [docs/f7005mv3/NO-SERIAL.md](docs/f7005mv3/NO-SERIAL.md)（webFac 80 端口 → 临时 telnet → 全分区备份 → bootweb/initramfs/U-Boot env → 内存版 sysupgrade），已在中国移动原厂 `V2.3.0P1T11` / U-Boot `V2.0.0P1N19` 上实机走通。本次只更新文档，固件仍为 v4.9。
   - **F7615UV3b 首次加入（2026-12-31，同一 v4.9）**：带 Wi-Fi 6 的第三套机型支持。使用 `zte_f7615uv3b` 配置、`0001-f7615uv3b-u-boot-writable.patch`，并按上游设备定义启用 MT7916 无线（`kmod-mt7915e`、`kmod-mt7916-firmware`、`wpad-openssl`、`zte-wlan-caldata`、`wifi-scripts`、`wireless-regdb`、`iw`、`prplmesh` + helper）。它不在 no-wireless 名单里，MYOS 主题会按带 Wi-Fi 机型显示无线卡片。**上游标注测试中、FTTR 下行口未适配，本仓库只编译并检查镜像，未实机验证。** 详见 [docs/f7615uv3b/README.md](docs/f7615uv3b/README.md)
   - **F7005MV3 首次发布**：与 F7015TV3 同版本 v4.9，完整同步全部功能；机型适配使用 `zte_f7005mv3` 配置、F7005MV3 DTS 的 u-boot 可写补丁和无 Wi-Fi 名单。原 `zte-7005mv3` 仓库已合并进本仓库，详见 [docs/f7005mv3/README.md](docs/f7005mv3/README.md)
   - 天气城市改为纯手动选择，不再使用 IP 自动定位和在线城市搜索：加入内置中国行政区数据，按省/市/区县三级匹配并直接使用区县坐标查询天气，例如 `广东省 · 珠海市 · 香洲区`
@@ -239,20 +257,21 @@ F7615UV3b 首次刷入同样需要 TTL + TFTP：先备份只读分区，再 TFTP
 ## 已知限制
 
 - **电话口（POTS）**：F7015TV3 的 POTS 没有驱动，源码 DTS 明确写着 `POTS is not supported by the open-source driver stack`；F7005MV3 没有 Wi-Fi、没有电话口。
-- **网页版 U-Boot（bootweb）不支持 ZX279133**。
-- **initramfs 约 24 MB（F7615UV3b 约 29 MB）> kernel 槽 16 MB**，只能 TFTP 引导进内存，不能写进 kernel 分区。
+- **普通 U-Boot 的网页控制台不支持 ZX279133**；F7005MV3 可在原厂阶段把社区 bootweb 写入 `others` 尾部（U-Boot standalone uImage），用于网页救砖，步骤见 [F7005MV3 免拆说明](docs/f7005mv3/NO-SERIAL.md)。上电按住 Reset 进入恢复页面需要物理按键，尚未在本仓库做实际页面刷写验证。
+- **initramfs 不能当作 sysupgrade 包，也不能放进最终的 16 MiB kernel 分区**（v4.9 约 24 MB，F7615UV3b 约 29 MB）。TTL 流程用 TFTP 引导进内存；F7005MV3 免拆流程会临时占用原厂空闲的 40 MiB kernel1/kernel2 槽，再由 U-Boot 的 `nand read` / `bootm` 引导，正式 sysupgrade 会回收该区域。
 - **UPnP IGD / PCP/NAT-PMP 需要先配置 WAN 接口**；`miniupnpd` 会从 ubus 自动发现 WAN，也可在 LuCI 的 UPnP 页面手动指定外部接口。
 - **Vantage Dashboard 在 Vantage 主题下占用 `/admin/dashboard`**；Mos 主题下侧栏不显示该 Vantage 入口，`/admin`、`/admin/dashboard` 会跳回 `/admin/myos`（MYOS 首页在 Vantage 下仍用 Vantage 外壳渲染，v4.5 起 MYOS 样式只作用于首页内容区）；无 Wi-Fi 设备上 `luci.vantage wireless` 返回空对象，面板按 wired-only 显示。
 - **天气城市需要手动选择**，且路由器需能访问 Open-Meteo；左下角未选择城市时会显示“选择城市”。城市设置保存在 `luci.main.weather_*`。
 - **F7015TV3 光功率读数偏低时先查物理光纤链路**：[docs/OPTICAL.md](docs/OPTICAL.md) 记录了同平台 RX -26.38 dBm、原厂补偿关闭的排查证据；`pon.main.ddm_*_offset` 只改变显示，不改善接收光功率。F7005MV3 的光功率以设备实际读数与型号文档为准。
 - **OpenClash 内核需自行下载**：`luci-app-openclash` 只带界面与脚本（约 3 MB），首次使用要在 OpenClash 设置里在线下载 Clash 内核，或手动放到 `/etc/openclash/core/`。
-- 三个型号的原厂系统分区都会被新的 UBI 布局覆盖，**回退原厂需要对应型号的完整固件/完整闪存备份**。F7005MV3 旧分区版（`8M + 145M`）不能直接 sysupgrade 到 249 MiB 布局，必须先按 [docs/f7005mv3/FLASH-TTL.md](docs/f7005mv3/FLASH-TTL.md) 操作。
+- 三个型号的原厂系统分区都会被新的 UBI 布局覆盖，**回退原厂需要对应型号的完整固件/完整闪存备份**。已经刷成旧 `8M + 145M` 布局的 F7005MV3 不能直接 sysupgrade 到 249 MiB 布局，必须先按 [docs/f7005mv3/FLASH-TTL.md](docs/f7005mv3/FLASH-TTL.md) 操作。
+- **F7005MV3 原厂免拆流程依赖 webFac 临时 telnet**（中国移动版实测在 80 端口）；如果原厂版本封堵了工厂模式，需要改走 TTL。该流程已在中国移动原厂 `V2.3.0P1T11` 上验证，其他原厂版本请先核对版本和分区表。
 - **F7615UV3b 上游标注测试中、未实机验证**：本仓库只编译并检查了镜像内容。FTTR 下行 mini-OLT 未适配；MT7916 Wi-Fi、U-Boot 环境变量是否会被自愈重置都需要实机确认。详见 [docs/f7615uv3b/README.md](docs/f7615uv3b/README.md)。
 - 主题的 Lua 控制器里有个 `opkg status` 调用，而本系统用 apk 包管理，只影响主题里一处状态显示。
 
 ## 备份与回退
 
-刷机前请务必先备份全部只读/校准分区：F7015TV3 的备份方法见 `docs/NO-SERIAL.md` 的「备份」一节；F7005MV3 见 [docs/f7005mv3/FLASH-TTL.md](docs/f7005mv3/FLASH-TTL.md) 的分区备份步骤；F7615UV3b 见 [docs/f7615uv3b/FLASH-TTL.md](docs/f7615uv3b/FLASH-TTL.md)（需备份 `mtd0`–`mtd5` 和 `mtd8`，其中 `wlan` 分区保存 MT7916 Wi-Fi 校准）。
+刷机前请务必先备份全部只读/校准分区：F7015TV3 的备份方法见 `docs/NO-SERIAL.md` 的「备份」一节；F7005MV3 见 [docs/f7005mv3/NO-SERIAL.md](docs/f7005mv3/NO-SERIAL.md)（原厂免拆流程的备份步骤）或 [docs/f7005mv3/FLASH-TTL.md](docs/f7005mv3/FLASH-TTL.md)（TTL 流程）；F7615UV3b 见 [docs/f7615uv3b/FLASH-TTL.md](docs/f7615uv3b/FLASH-TTL.md)（需备份 `mtd0`–`mtd5` 和 `mtd8`，其中 `wlan` 分区保存 MT7916 Wi-Fi 校准）。
 备份文件包含设备的 MAC/SN/密钥，**不要提交到公开仓库**。
 
 ## 免责
@@ -267,5 +286,7 @@ F7615UV3b 首次刷入同样需要 TTL + TFTP：先备份只读分区，再 TFTP
 - [anothaDev/luci-theme-vantage](https://github.com/anothaDev/luci-theme-vantage) — Vantage 主题与 Dashboard
 - [vernesong/OpenClash](https://github.com/vernesong/OpenClash) — OpenClash
 - [Septrum101/zteOnu](https://github.com/Septrum101/zteOnu) — webFac 工厂模式工具
+- [jn7163/ZWRT-F7005MV3](https://github.com/jn7163/ZWRT-F7005MV3) — F7005MV3 免拆备份/刷机工具包与 bootweb（本文使用的 `bootweb-f7005.img`、`mtd_flash_aarch64` 来源）
+- [Nattsu39/zte133-flash](https://github.com/Nattsu39/zte133-flash) — F7005MV3 bootweb、5 分区布局与免拆方案参考
 - [qiudz/zte-f7015tv3-telnet-solidify](https://github.com/qiudz/zte-f7015tv3-telnet-solidify) — F7015TV3 webFac 协议分析
 - 原 `zte-7005mv3` 仓库的 F7005MV3 v4.9 机型适配（已合并进本仓库）

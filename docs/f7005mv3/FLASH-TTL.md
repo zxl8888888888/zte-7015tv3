@@ -1,5 +1,7 @@
 # ZTE F7005MV3 刷 ZWRT（ImmortalWrt / ZX279133）TTL 刷机教程
 
+> 本文是 **TTL + TFTP 兜底流程**。原厂 F7005MV3 可优先尝试免拆流程（webFac 80 端口 → 临时 telnet → 全分区备份 → bootweb/initramfs → sysupgrade），见 [NO-SERIAL.md](NO-SERIAL.md)。如果 webFac 被封堵或设备已经处于旧 `8M + 145M` 布局，再使用本文方法。
+
 - **适用机型**：ZTE ZXHN F7005MV3（中国移动，HW V3.0，`vid=5`）
 - **Target Profile**：`zte_f7005mv3`
 - **硬件规格**：`ZX279133`（`133s` 安全启动，双核 A53）、512 MiB DDR、256 MiB SkyHigh SPI-NAND、10G XG-PON + 1× 2.5G (`RTL8221B`) + 3× 1G + 双 USB

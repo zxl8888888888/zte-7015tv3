@@ -65,8 +65,7 @@ ZWRT 下无法启用；需要固话只能回原厂或外接 ATA。
 
 ## 5. 想装网页版 U-Boot（bootweb）
 
-不支持 ZX279133：`czghzh/ZTE-BootWeb` 只支持 ZX279131/ZX279132；
-ZX279133 的移植只有 F7615MV30 一版；F7005MV3 那套按自己的分区表写 `mtd6`，硬套会写坏分区。
+不要把其它机型的 bootweb 镜像套到 F7015TV3：`czghzh/ZTE-BootWeb` 只支持 ZX279131/ZX279132，F7615MV30、F7005MV3 的 bootweb 镜像分区表也与本机不同，硬套会写坏分区。F7005MV3 有独立适配的 bootweb，见 [f7005mv3/NO-SERIAL.md](f7005mv3/NO-SERIAL.md)。
 
 ## 6. 串口 TTL 收不到数据
 

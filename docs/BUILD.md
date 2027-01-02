@@ -222,5 +222,5 @@ zwrt-f7615uv3b-openclash-myos-<版本>-initramfs.itb
 
 - 三份 `.config` 对应的 `0001` 补丁都已让各自机型的 u-boot 分区可写，便于在内存版里改 U-Boot env。
 - 编译产物里 `luci-app-openclash` 只有界面与脚本，**Clash 内核不在固件里**，需要首次运行时在线下载。
-- `initramfs.itb` 约 24 MB（F7615UV3b 带无线包，约 29 MB）> kernel 槽 16 MB，只能 TFTP 引导进内存。F7015TV3 原厂免拆流程要用的 `kinit` 引导请用 15.5 MB 的旧内存版（见 `docs/NO-SERIAL.md`）；F7005MV3 原厂首次刷入见 `docs/f7005mv3/FLASH-TTL.md`；F7615UV3b 原厂首次刷入见 `docs/f7615uv3b/FLASH-TTL.md`。
+- `initramfs.itb` 约 24 MB（F7615UV3b 带无线包，约 29 MB）> 最终 kernel 槽 16 MB，不能作为 sysupgrade 包，也不能放进最终的 kernel 分区。F7015TV3 原厂免拆流程要用的 `kinit` 引导请用 15.5 MB 的旧内存版（见 `docs/NO-SERIAL.md`）；F7005MV3 原厂免拆流程会临时写入原厂空闲的 40 MiB kernel1/kernel2 槽，再由 U-Boot 的 `nand read` / `bootm` 引导（见 `docs/f7005mv3/NO-SERIAL.md`），TTL 兜底见 `docs/f7005mv3/FLASH-TTL.md`；F7615UV3b 原厂首次刷入见 `docs/f7615uv3b/FLASH-TTL.md`。
 - **不要用 `sysupgrade` 刷 `initramfs.itb`**：只能刷 `…-sysupgrade.bin`。v4.2 起原始 FIT/initramfs 会被升级校验拒绝。
